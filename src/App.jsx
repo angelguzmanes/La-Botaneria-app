@@ -570,7 +570,7 @@ export default function App() {
     if (tipo === "birthday") return "🎂 Regalo de cumpleaños";
     return tipo;
   };
-
+  
   return (
     <main style={{
       minHeight: "100vh",
@@ -1246,4 +1246,28 @@ export default function App() {
 
         <footer style={{
           textAlign: "center",
-          p
+          
+          padding: "24px 10px"
+        }}>
+          <img
+            src="/logo.png"
+            alt="La Botanería"
+            style={{
+              display: "block",
+              width: "100%",
+              maxWidth: 150,
+              margin: "0 auto 12px"
+            }}
+          />
+
+          <p style={{
+            fontSize: 12,
+            color: ROJO
+          }}>
+            Club de Recompensas
+          </p>
+        </footer>
+      </div>
+    </main>
+  );
+}
