@@ -1,84 +1,286 @@
 
-import React, { useState } from 'react';
+import React, { useState } from "react";
 
 export default function App() {
-  const [nombre, setNombre] = useState('');
+  const [nombre, setNombre] = useState("");
+  const [cumple, setCumple] = useState("");
   const [sellos, setSellos] = useState(0);
-  const [cumple, setCumple] = useState('');
+
+  const rojo = "#A50000";
+  const amarillo = "#FFC400";
+
+  const tarjeta = {
+    background: "#FFFFFF",
+    borderRadius: 22,
+    padding: 22,
+    marginBottom: 20,
+    boxShadow: "0 6px 24px rgba(90,30,0,.09)"
+  };
+
+  const boton = {
+    width: "100%",
+    padding: 16,
+    border: "none",
+    borderRadius: 14,
+    background: rojo,
+    color: "white",
+    fontSize: 16,
+    fontWeight: 800,
+    cursor: "pointer"
+  };
+
+  const campo = {
+    boxSizing: "border-box",
+    width: "100%",
+    padding: 15,
+    borderRadius: 12,
+    border: "1px solid #E5D9CD",
+    fontSize: 16,
+    marginTop: 8,
+    background: "#FFFDF9",
+    color: "#292018"
+  };
 
   return (
     <main style={{
-      fontFamily: 'Arial, sans-serif',
-      background: '#f7f2e8',
-      minHeight: '100vh',
-      padding: 20,
-      color: '#263b2c'
+      minHeight: "100vh",
+      background: "#FFF8EB",
+      color: "#292018",
+      fontFamily: "Arial, sans-serif",
+      paddingBottom: 40
     }}>
-      <section style={{
-        maxWidth: 450,
-        margin: 'auto',
-        textAlign: 'center'
+      <header style={{
+        background: "white",
+        padding: "28px 20px",
+        textAlign: "center",
+        borderBottom: `5px solid ${amarillo}`
       }}>
-        <h1>🌿 La Botanería</h1>
-        <p>Programa de clientes frecuentes</p>
-
-        <h2>Registro de cliente</h2>
-
-        <input
-          placeholder="Nombre completo"
-          value={nombre}
-          onChange={e => setNombre(e.target.value)}
-          style={{ padding: 12, width: '90%' }}
+        <img
+          src="/logo.png"
+          alt="La Botanería"
+          style={{
+            display: "block",
+            width: "100%",
+            maxWidth: 290,
+            height: "auto",
+            margin: "0 auto"
+          }}
         />
 
-        <p>Fecha de cumpleaños</p>
-        <input
-          type="date"
-          value={cumple}
-          onChange={e => setCumple(e.target.value)}
-        />
-
-        <h2>Tu tarjeta de sellos</h2>
-        <p>Cliente: {nombre || 'Invitado'}</p>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
-          gap: 10
+        <p style={{
+          fontWeight: 800,
+          color: rojo,
+          letterSpacing: 1,
+          marginBottom: 0
         }}>
-          {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} style={{
-              borderRadius: '50%',
-              background: i < sellos ? '#43834e' : '#ddd',
-              padding: '15px 0',
-              color: i < sellos ? 'white' : '#333'
+          CLUB DE RECOMPENSAS
+        </p>
+      </header>
+
+      <div style={{
+        maxWidth: 480,
+        margin: "auto",
+        padding: 18
+      }}>
+        <section style={{
+          background: rojo,
+          color: "white",
+          padding: 24,
+          borderRadius: 22,
+          marginBottom: 20,
+          textAlign: "center"
+        }}>
+          <div style={{ fontSize: 36 }}>🔥🍗🔥</div>
+          <h2 style={{ marginBottom: 8 }}>
+            ¡Come, disfruta y gana!
+          </h2>
+          <p style={{ lineHeight: 1.5 }}>
+            Cada visita te acerca a tu próxima recompensa.
+          </p>
+        </section>
+
+        <section style={tarjeta}>
+          <h2 style={{ color: rojo, marginTop: 0 }}>
+            👋 ¡Bienvenido!
+          </h2>
+          <p>Regístrate para comenzar tu aventura.</p>
+
+          <label>
+            Nombre completo
+            <input
+              style={campo}
+              placeholder="Escribe tu nombre"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+            />
+          </label>
+
+          <div style={{ marginTop: 18 }}>
+            <label>
+              Fecha de cumpleaños
+              <input
+                type="date"
+                style={campo}
+                value={cumple}
+                onChange={(e) => setCumple(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <p style={{
+            fontSize: 12,
+            color: "#777",
+            marginBottom: 0
+          }}>
+            Versión de demostración. Los datos todavía
+            no se guardan.
+          </p>
+        </section>
+
+        <section style={tarjeta}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 32 }}>🏆</div>
+            <h2 style={{
+              color: rojo,
+              marginBottom: 6
             }}>
-              {i + 1}
-            </div>
-          ))}
-        </div>
+              Mi tarjeta de lealtad
+            </h2>
+            <p>
+              {nombre.trim()
+                ? `¡Vamos, ${nombre.trim()}!`
+                : "¡Tus recompensas te esperan!"}
+            </p>
+          </div>
 
-        <p>{sellos} de 10 sellos</p>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(5, 1fr)",
+            gap: 10,
+            margin: "25px 0"
+          }}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <div
+                key={i}
+                style={{
+                  aspectRatio: "1",
+                  borderRadius: "50%",
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  background: i < sellos
+                    ? amarillo
+                    : "#FFF3D6",
+                  border: `2px solid ${
+                    i < sellos ? rojo : "#E9D7AF"
+                  }`,
+                  color: rojo,
+                  fontSize: 20,
+                  fontWeight: 900
+                }}
+              >
+                {i < sellos ? "★" : i + 1}
+              </div>
+            ))}
+          </div>
 
-        <button
-          onClick={() => setSellos(s => Math.min(s + 1, 10))}
-        >
-          Agregar sello (prueba)
-        </button>
+          <div style={{
+            background: "#F3E9DA",
+            height: 12,
+            borderRadius: 20,
+            overflow: "hidden"
+          }}>
+            <div style={{
+              width: `${sellos * 10}%`,
+              height: "100%",
+              background: rojo,
+              transition: "width .3s"
+            }} />
+          </div>
 
-        <button
-          onClick={() => setSellos(0)}
-          style={{ margin: 10 }}
-        >
-          Reiniciar prueba
-        </button>
+          <p style={{
+            textAlign: "center",
+            fontWeight: 800,
+            color: rojo
+          }}>
+            {sellos} de 10 sellos
+          </p>
 
-        <h2>🎂 Regalo de cumpleaños</h2>
-        <p>¡Disfruta 7 boneless de regalo!</p>
-        <p>Promoción sujeta a validación.</p>
+          {sellos === 10 && (
+            <p style={{
+              background: "#FFF0B3",
+              padding: 14,
+              borderRadius: 12,
+              textAlign: "center",
+              fontWeight: 800
+            }}>
+              🎉 ¡Completaste tu tarjeta!
+            </p>
+          )}
 
-        <p>🌿 Gracias por visitar La Botanería</p>
-      </section>
+          <button
+            style={boton}
+            onClick={() =>
+              setSellos(s => Math.min(10, s + 1))
+            }
+          >
+            + Agregar sello de prueba
+          </button>
+
+          <button
+            onClick={() => setSellos(0)}
+            style={{
+              ...boton,
+              background: "#F5E9DD",
+              color: rojo,
+              marginTop: 10
+            }}
+          >
+            Reiniciar demostración
+          </button>
+        </section>
+
+        <section style={{
+          ...tarjeta,
+          background: "#FFF0B3",
+          textAlign: "center",
+          border: `2px solid ${amarillo}`
+        }}>
+          <div style={{ fontSize: 42 }}>🎂</div>
+          <h2 style={{ color: rojo }}>
+            ¡Tu cumpleaños sabe mejor!
+          </h2>
+          <div style={{
+            fontSize: 36,
+            fontWeight: 900,
+            color: rojo
+          }}>
+            7 BONELESS
+          </div>
+          <p style={{ fontWeight: 700 }}>
+            ¡De regalo por tu cumpleaños!
+          </p>
+          <p style={{ fontSize: 13 }}>
+            Promoción sujeta a validación
+            y condiciones del establecimiento.
+          </p>
+        </section>
+
+        <footer style={{
+          textAlign: "center",
+          color: rojo,
+          padding: 18,
+          fontWeight: 800
+        }}>
+          ❤️ La Botanería
+          <p style={{
+            fontSize: 12,
+            fontWeight: 400
+          }}>
+            Boneless • Alitas • Snacks
+          </p>
+        </footer>
+      </div>
     </main>
   );
 }
