@@ -1,16 +1,54 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { supabase } from "./supabase";
 
 export default function App() {
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
   const [correo, setCorreo] = useState("");
   const [cumple, setCumple] = useState("");
+  const [codigo, setCodigo] = useState("");
   const [sellos, setSellos] = useState(0);
   const [registrado, setRegistrado] = useState(false);
+  const [esperandoCodigo, setEsperandoCodigo] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
+  const [usuario, setUsuario] = useState(null);
 
   const rojo = "#A50000";
   const amarillo = "#FFC400";
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    let activo = true;
+
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!activo || error) return;
+
+      if (data.user) {
+        setUsuario(data.user);
+        setRegistrado(true);
+        setCorreo(data.user.email || "");
+        setNombre(data.user.user_metadata?.first_name || "");
+        setApellido(data.user.user_metadata?.last_name || "");
+        setCumple(data.user.user_metadata?.birthday || "");
+      }
+    });
+
+    const { data } = supabase.auth.onAuthStateChange(
+      (_evento, session) => {
+        if (!activo) return;
+        setUsuario(session?.user || null);
+      }
+    );
+
+    return () => {
+      activo = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
 
   const tarjeta = {
     background: "#FFFFFF",
@@ -44,8 +82,15 @@ export default function App() {
     color: "#292018"
   };
 
-  function registrar(e) {
+  async function registrar(e) {
     e.preventDefault();
+    setError("");
+    setMensaje("");
+
+    if (!supabase) {
+      setError("No se pudo conectar con Supabase.");
+      return;
+    }
 
     if (
       !nombre.trim() ||
@@ -53,11 +98,113 @@ export default function App() {
       !correo.trim() ||
       !cumple
     ) {
-      alert("Completa todos los campos.");
+      setError("Completa todos los campos.");
       return;
     }
 
-    setRegistrado(true);
+    setCargando(true);
+
+    try {
+      const { error: authError } =
+        await supabase.auth.signInWithOtp({
+          email: correo.trim().toLowerCase(),
+          options: {
+            shouldCreateUser: true,
+            data: {
+              first_name: nombre.trim(),
+              last_name: apellido.trim(),
+              birthday: cumple
+            }
+          }
+        });
+
+      if (authError) throw authError;
+
+      setEsperandoCodigo(true);
+      setMensaje(
+        "Te enviamos un código de seis dígitos. Revisa tu correo."
+      );
+    } catch (err) {
+      setError(
+        err.message || "No pudimos enviar el código."
+      );
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function verificarCodigo(e) {
+    e.preventDefault();
+    setError("");
+    setMensaje("");
+
+    if (!supabase) {
+      setError("No se pudo conectar con Supabase.");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(codigo.trim())) {
+      setError("Introduce un código de seis dígitos.");
+      return;
+    }
+
+    setCargando(true);
+
+    try {
+      const { data, error: authError } =
+        await supabase.auth.verifyOtp({
+          email: correo.trim().toLowerCase(),
+          token: codigo.trim(),
+          type: "email"
+        });
+
+      if (authError) throw authError;
+
+      if (!data.user) {
+        throw new Error(
+          "No se pudo verificar el usuario."
+        );
+      }
+
+      setUsuario(data.user);
+      setRegistrado(true);
+      setEsperandoCodigo(false);
+      setCodigo("");
+      setMensaje("¡Correo verificado correctamente!");
+    } catch (err) {
+      setError(
+        err.message || "El código no es válido."
+      );
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function cerrarSesion() {
+    if (!supabase) return;
+
+    setCargando(true);
+    setError("");
+
+    const { error: authError } =
+      await supabase.auth.signOut();
+
+    if (authError) {
+      setError(authError.message);
+    } else {
+      setRegistrado(false);
+      setUsuario(null);
+      setEsperandoCodigo(false);
+      setCodigo("");
+      setSellos(0);
+      setNombre("");
+      setApellido("");
+      setCorreo("");
+      setCumple("");
+      setMensaje("");
+    }
+
+    setCargando(false);
   }
 
   return (
@@ -133,12 +280,7 @@ export default function App() {
         </section>
 
         <section style={tarjeta}>
-          <h2
-            style={{
-              color: rojo,
-              marginTop: 0
-            }}
-          >
+          <h2 style={{ color: rojo, marginTop: 0 }}>
             👋 ¡Bienvenido!
           </h2>
 
@@ -146,7 +288,34 @@ export default function App() {
             Regístrate y comienza a acumular recompensas.
           </p>
 
-          {!registrado ? (
+          {error && (
+            <p
+              role="alert"
+              style={{
+                background: "#FFE5E5",
+                color: "#990000",
+                padding: 12,
+                borderRadius: 10
+              }}
+            >
+              {error}
+            </p>
+          )}
+
+          {mensaje && (
+            <p
+              role="status"
+              style={{
+                background: "#FFF0B3",
+                padding: 12,
+                borderRadius: 10
+              }}
+            >
+              {mensaje}
+            </p>
+          )}
+
+          {!registrado && !esperandoCodigo && (
             <form onSubmit={registrar}>
               <div style={{ marginBottom: 16 }}>
                 <label>
@@ -211,49 +380,118 @@ export default function App() {
                 </label>
               </div>
 
-              <button type="submit" style={boton}>
-                Crear mi tarjeta
+              <button
+                type="submit"
+                style={boton}
+                disabled={cargando}
+              >
+                {cargando
+                  ? "Enviando código..."
+                  : "Crear mi tarjeta"}
+              </button>
+            </form>
+          )}
+
+          {!registrado && esperandoCodigo && (
+            <form onSubmit={verificarCodigo}>
+              <h3 style={{ color: rojo }}>
+                Verifica tu correo
+              </h3>
+
+              <p>
+                Introduce el código enviado a:
+              </p>
+
+              <p style={{ fontWeight: 800 }}>
+                {correo}
+              </p>
+
+              <label>
+                Código de seis dígitos
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  style={{
+                    ...campo,
+                    textAlign: "center",
+                    fontSize: 26,
+                    letterSpacing: 6
+                  }}
+                  placeholder="000000"
+                  value={codigo}
+                  onChange={(e) =>
+                    setCodigo(
+                      e.target.value.replace(/\D/g, "")
+                    )
+                  }
+                  required
+                />
+              </label>
+
+              <button
+                type="submit"
+                style={{
+                  ...boton,
+                  marginTop: 18
+                }}
+                disabled={cargando}
+              >
+                {cargando
+                  ? "Verificando..."
+                  : "Verificar código"}
               </button>
 
-              <p
+              <button
+                type="button"
+                onClick={() => {
+                  setEsperandoCodigo(false);
+                  setCodigo("");
+                  setError("");
+                  setMensaje("");
+                }}
                 style={{
-                  fontSize: 12,
-                  color: "#777",
-                  textAlign: "center"
+                  ...boton,
+                  background: "#F5E9DD",
+                  color: rojo,
+                  marginTop: 10
                 }}
               >
-                Versión de demostración.
-                Los datos todavía no se guardan.
-              </p>
+                Corregir mis datos
+              </button>
             </form>
-          ) : (
+          )}
+
+          {registrado && (
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 40 }}>
                 🎉
               </div>
 
               <h3 style={{ color: rojo }}>
-                ¡Bienvenido, {nombre}!
+                ¡Bienvenido, {nombre || "cliente"}!
               </h3>
 
               <p>
-                Tu tarjeta de demostración está lista.
+                Tu correo está verificado.
               </p>
 
-              <p
-                style={{
-                  fontSize: 13,
-                  color: "#666"
-                }}
-              >
-                {correo}
+              <p style={{ fontSize: 13, color: "#666" }}>
+                {usuario?.email || correo}
+              </p>
+
+              <p style={{ fontSize: 12, color: "#777" }}>
+                Estamos probando el registro.
+                Los sellos todavía son de demostración.
               </p>
 
               <button
                 style={boton}
-                onClick={() => setRegistrado(false)}
+                onClick={cerrarSesion}
+                disabled={cargando}
               >
-                Editar mis datos
+                Cerrar sesión
               </button>
             </div>
           )}
@@ -276,7 +514,7 @@ export default function App() {
 
             <p>
               {registrado
-                ? `¡Vamos, ${nombre.trim()}!`
+                ? `¡Vamos, ${nombre.trim() || "cliente"}!`
                 : "¡Tus recompensas te esperan!"}
             </p>
           </div>
