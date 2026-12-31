@@ -30,5 +30,20 @@
       type="module"
       src="/src/main.jsx"
     ></script>
+
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker
+            .register("/sw.js")
+            .catch(function (error) {
+              console.error(
+                "Error al registrar Service Worker:",
+                error
+              );
+            });
+        });
+      }
+    </script>
   </body>
 </html>
