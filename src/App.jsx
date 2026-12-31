@@ -86,6 +86,36 @@ function History({ items, showAdmin = false, loading = false }) {
   ));
 }
 
+function CollapsibleHistory({ items, loading, showAdmin = false, onRefresh, error }) {
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(5);
+  const sorted = [...items].sort((a, b) =>
+    new Date(b.created_at) - new Date(a.created_at)
+  );
+  return (
+    <>
+      <button type="button" style={soft} aria-expanded={open}
+        onClick={() => { setOpen(!open); setLimit(5); }}>
+        {open ? "Cerrar historial" : "Ver historial de recompensas"}
+      </button>
+      {open && (
+        <>
+          <button type="button" style={soft} disabled={loading} onClick={onRefresh}>
+            {loading ? "Actualizando..." : "Actualizar historial"}
+          </button>
+          {error && <p role="alert" style={{ color: ROJO }}>{error}</p>}
+          <History items={sorted.slice(0, limit)} loading={loading} showAdmin={showAdmin} />
+          {!loading && sorted.length > limit && (
+            <button type="button" style={soft} onClick={() => setLimit(n => n + 5)}>
+              Ver más movimientos
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 function Scanner({ onFound, onError }) {
   useEffect(() => {
     const reader = new Html5Qrcode("qr-reader");
@@ -756,7 +786,7 @@ export default function App() {
           ) : (
             <div style={{ textAlign: "center" }}>
               <h2 style={{ color: ROJO }}>
-                ¡Hola, {profile?.first_name || "cliente"}!
+                ¡Hola, {perfil?.first_name || "cliente"}!
               </h2>
 
               {admin && (
@@ -776,141 +806,152 @@ export default function App() {
           )}
         </section>
 
-        {user && birthdayAvailable && (
-          <section style={{
-            ...card,
-            background: "#FFF0B3",
-            border: `2px solid ${ORO}`,
-            textAlign: "center"
-          }}>
-            <div style={{ fontSize: 48 }}>🎉🎂</div>
-            <h2 style={{ color: ROJO }}>
-              ¡Feliz mes de cumpleaños!
-            </h2>
-            <p>
-              La Botanería tiene un regalo especial para ti.
-            </p>
-            <h2 style={{ color: ROJO }}>
-              ¡7 BONELESS GRATIS!
-            </h2>
-            <p>
-              En la compra de cualquier plato mediano.
-            </p>
-          </section>
-        )}
-
-        {user && (
+        {usuario && administrador && (
           <section style={card}>
-            <h2 style={{
-              color: ROJO,
-              textAlign: "center"
-            }}>
-              🏆 Mi tarjeta de lealtad
+            <h2 style={{ color: ROJO }}>
+              🔐 Panel de administrador
             </h2>
 
-            {wallet ? (
-              <>
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-                  gap: 10,
-                  margin: "25px 0"
-                }}>
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        aspectRatio: "1",
-                        borderRadius: "50%",
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        background: i < stamps
-                          ? ORO : "#FFF3D6",
-                        border: `2px solid ${
-                          i < stamps ? ROJO : "#E9D7AF"
-                        }`,
-                        color: ROJO,
-                        fontWeight: 900,
-                        minWidth: 0
-                      }}
-                    >
-                      {i < stamps ? (
-                        <img
-                          src="/pulpo-sello.png"
-                          alt="Sello ganado"
-                          style={{
-                            width: "76%",
-                            height: "76%",
-                            objectFit: "contain"
-                          }}
-                        />
-                      ) : i + 1}
-                    </div>
-                  ))}
-                </div>
+            <button
+              type="button"
+              style={btn}
+              onClick={() => setScanning(!scanning)}
+            >
+              {escaneo}
+                ¿"Cerrar cámara"
+                : "📷 Escanear QR del cliente"}
+            </button>
 
-                <div style={{
-                  background: "#F3E9DA",
-                  height: 12,
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    height: "100%",
-                    width: `${stamps * 10}%`,
-                    background: ROJO
-                  }} />
-                </div>
+            {escaneo && (
+              <Escáner
+                onFound={onScanned}
+                onError={onScanError}
+              />
+            )}
 
-                <p style={{
-                  textAlign: "center",
-                  color: ROJO,
-                  fontWeight: 800
-                }}>
-                  {stamps} de 10 sellos
+            <p>
+              O introducir el identificador manualmente:
+            </p>
+
+            <label>ID del cliente</label>
+
+            <input
+              style={input}
+              valor={clientId}
+              marcador de posición="UUID del cliente"
+              onChange={e => {
+                setClientId(e.target.value);
+                setClient(null);
+                setBirthdayInfo(null);
+                setAdminHistory([]);
+              }}
+            />
+
+            <button
+              type="button"
+              style={soft}
+              disabled={busy || !clientId.trim()}
+              onClick={() => findClient(clientId)}
+            >
+              Buscar cliente
+            </button>
+
+            {cliente && (
+              <div style={{
+                fondo: "#FFF8EB",
+                borde: `2px sólido ${ORO}`,
+                borderRadius: 16,
+                relleno: 18,
+                marginTop: 20
+              }}>
+                <h3 style={{ color: ROJO }}>
+                  👤 {cliente.full_name}
+                </h3>
+
+                <p>
+                  🎂Fecha de nacimiento:{" "}
+                  <b>{clientBirthdayText}</b>
                 </p>
 
-                <p style={{ textAlign: "center" }}>
-                  Premios disponibles: {rewards}
+                {birthdayInfoError && (
+                  <p style={{ color: ROJO }}>
+                    {birthdayInfoError}
+                  </p>
+                )}
+
+                <p>
+                  Sellos: <b>{client.stamps} de 10</b>
                 </p>
 
-                {rewards > 0 && (
-                  <div style={{
-                    background: "#FFF0B3",
-                    border: `2px solid ${ORO}`,
-                    borderRadius: 18,
-                    padding: 20,
-                    textAlign: "center",
-                    margin: "20px 0"
-                  }}>
-                    <div style={{ fontSize: 42 }}>🎁</div>
+                <p>
+                  Platos gratis disponibles:{" "}
+                  <b>{client.rewards}</b>
+                </p>
 
-                    <h2 style={{ color: ROJO }}>
-                      ¡Gracias a tu lealtad!
-                    </h2>
+                <hr style={{
+                  margen: "25px 0",
+                  borderColor: "#E9D7AF"
+                }} />
 
-                    <p>Has obtenido:</p>
+                <h3 style={{ color: ROJO }}>
+                  🐙 Agregar sellos
+                </h3>
 
-                    <div style={{
-                      fontSize: 42,
-                      fontWeight: 900,
-                      color: ROJO
-                    }}>
-                      {rewards}
-                    </div>
+                <label>Platos grandes comprados</label>
 
-                    <h3 style={{ color: ROJO }}>
-                      {rewards === 1
-                        ? "Plato grande combinado"
-                        : "Platos grandes combinados"}
-                    </h3>
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  paso="1"
+                  style={input}
+                  valor={stampsQty}
+                  onChange={e => setStampsQty(e.target.value)}
+                />
 
-                    <p><b>¡Completamente gratis!</b></p>
-                    <p>
-                      Puedes acumular tus recompensas
-                      y canjearlas cuando quieras.
-                    </p>
+                <button
+                  type="button"
+                  style={btn}
+                  disabled={busy || !validStamps}
+                  onClick={() => apply("stamp")}
+                >
+                  Agregar sellos
+                </button>
+
+                <hr style={{
+                  margen: "25px 0",
+                  borderColor: "#E9D7AF"
+                }} />
+
+                <h3 style={{ color: ROJO }}>
+                  🎁 Canjear recompensas
+                </h3>
+
+                <p>
+                  Disponibles: <b>{client.rewards}</b>
+                </p>
+
+                <label>
+                  ¿Cuántos platos quiere canjear?
+                </label>
+
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  paso="1"
+                  style={input}
+                  valor={cantidadcantidadcantidadcantidad}
+                  onChange={e => setRedeemQty(e.target.value)}
+                />
+
+                {!validRedeem && (
+                  <p style={{ color: ROJO }}>
+                    {Number(redeemQty) > client.rewards
+                      ? `Solo tiene ${client.rewards} recompensa(s).`
+                      : "Introduzca una cantidad válida."}
+                  </p>
+                )}
                   </div>
                 )}
 
@@ -954,257 +995,6 @@ export default function App() {
             user={user}
             isAdmin={admin}
           />
-        )}
-
-        {user && admin && (
-          <section style={card}>
-            <h2 style={{ color: ROJO }}>
-              🔐 Panel de administrador
-            </h2>
-
-            <button
-              type="button"
-              style={btn}
-              onClick={() => setScanning(!scanning)}
-            >
-              {scanning
-                ? "Cerrar cámara"
-                : "📷 Escanear QR del cliente"}
-            </button>
-
-            {scanning && (
-              <Scanner
-                onFound={onScanned}
-                onError={onScanError}
-              />
-            )}
-
-            <p>
-              O introduce el identificador manualmente:
-            </p>
-
-            <label>ID del cliente</label>
-
-            <input
-              style={input}
-              value={clientId}
-              placeholder="UUID del cliente"
-              onChange={e => {
-                setClientId(e.target.value);
-                setClient(null);
-                setBirthdayInfo(null);
-                setAdminHistory([]);
-              }}
-            />
-
-            <button
-              type="button"
-              style={soft}
-              disabled={busy || !clientId.trim()}
-              onClick={() => findClient(clientId)}
-            >
-              Buscar cliente
-            </button>
-
-            {client && (
-              <div style={{
-                background: "#FFF8EB",
-                border: `2px solid ${ORO}`,
-                borderRadius: 16,
-                padding: 18,
-                marginTop: 20
-              }}>
-                <h3 style={{ color: ROJO }}>
-                  👤 {client.full_name}
-                </h3>
-
-                <p>
-                  🎂 Fecha de nacimiento:{" "}
-                  <b>{clientBirthdayText}</b>
-                </p>
-
-                {birthdayInfoError && (
-                  <p style={{ color: ROJO }}>
-                    {birthdayInfoError}
-                  </p>
-                )}
-
-                <p>
-                  Sellos: <b>{client.stamps} de 10</b>
-                </p>
-
-                <p>
-                  Platos gratis disponibles:{" "}
-                  <b>{client.rewards}</b>
-                </p>
-
-                <hr style={{
-                  margin: "25px 0",
-                  borderColor: "#E9D7AF"
-                }} />
-
-                <h3 style={{ color: ROJO }}>
-                  🐙 Agregar sellos
-                </h3>
-
-                <label>Platos grandes comprados</label>
-
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="1"
-                  style={input}
-                  value={stampsQty}
-                  onChange={e => setStampsQty(e.target.value)}
-                />
-
-                <button
-                  type="button"
-                  style={btn}
-                  disabled={busy || !validStamps}
-                  onClick={() => apply("stamp")}
-                >
-                  Agregar sellos
-                </button>
-
-                <hr style={{
-                  margin: "25px 0",
-                  borderColor: "#E9D7AF"
-                }} />
-
-                <h3 style={{ color: ROJO }}>
-                  🎁 Canjear recompensas
-                </h3>
-
-                <p>
-                  Disponibles: <b>{client.rewards}</b>
-                </p>
-
-                <label>
-                  ¿Cuántos platos quiere canjear?
-                </label>
-
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="1"
-                  style={input}
-                  value={redeemQty}
-                  onChange={e => setRedeemQty(e.target.value)}
-                />
-
-                {!validRedeem && (
-                  <p style={{ color: ROJO }}>
-                    {Number(redeemQty) > client.rewards
-                      ? `Solo tiene ${client.rewards} recompensa(s).`
-                      : "Introduce una cantidad válida."}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  style={{
-                    ...btn,
-                    opacity: validRedeem ? 1 : 0.5
-                  }}
-                  disabled={busy || !validRedeem}
-                  onClick={() => apply("reward")}
-                >
-                  Canjear recompensas
-                </button>
-
-                <hr style={{
-                  margin: "25px 0",
-                  borderColor: "#E9D7AF"
-                }} />
-
-                <h3 style={{ color: ROJO }}>
-                  🎂 Regalo de cumpleaños
-                </h3>
-
-                {clientBirthdayAvailable ? (
-                  <>
-                    <p style={{
-                      color: "#267441",
-                      fontWeight: 800
-                    }}>
-                      🎁 Regalo disponible este mes.
-                    </p>
-
-                    <p>
-                      7 boneless gratis en la compra de
-                      cualquier plato mediano.
-                    </p>
-
-                    <button
-                      type="button"
-                      style={btn}
-                      disabled={busy}
-                      onClick={() => apply("birthday")}
-                    >
-                      Registrar regalo de cumpleaños
-                    </button>
-                  </>
-                ) : clientBirthdayUsed ? (
-                  <p style={{ color: "#777" }}>
-                    ✅ Ya utilizó el regalo de cumpleaños este año.
-                  </p>
-                ) : (
-                  <p style={{
-                    color: "#777",
-                    fontWeight: 700
-                  }}>
-                    🔒 El regalo solo se puede canjear
-                    durante el mes de cumpleaños del cliente.
-                  </p>
-                )}
-
-                <hr style={{
-                  margin: "25px 0",
-                  borderColor: "#E9D7AF"
-                }} />
-
-                <h3 style={{ color: ROJO }}>
-                  📋 Historial del cliente
-                </h3>
-
-                <button
-                  type="button"
-                  style={soft}
-                  disabled={adminHistoryBusy}
-                  onClick={() =>
-                    loadAdminHistory(client.customer_id)
-                  }
-                >
-                  {adminHistoryBusy
-                    ? "Actualizando..."
-                    : "Actualizar historial"}
-                </button>
-
-                <History
-                  items={adminHistory}
-                  showAdmin
-                  loading={adminHistoryBusy}
-                />
-
-                <button
-                  type="button"
-                  style={soft}
-                  onClick={() => {
-                    setClient(null);
-                    setClientId("");
-                    setBirthdayInfo(null);
-                    setAdminHistory([]);
-                    setMessage("");
-                  }}
-                >
-                  Buscar otro cliente
-                </button>
-              </div>
-            )}
-          </section>
         )}
 
         <section style={{
@@ -1263,26 +1053,12 @@ export default function App() {
               de cumpleaños.
             </p>
 
-            <button
-              type="button"
-              style={soft}
-              disabled={ownHistoryBusy}
-              onClick={loadOwnHistory}
-            >
-              {ownHistoryBusy
-                ? "Actualizando..."
-                : "Actualizar historial"}
-            </button>
-
-            {ownHistoryError && (
-              <p role="alert" style={{ color: ROJO }}>
-                {ownHistoryError}
-              </p>
-            )}
-
-            <History
+            <CollapsibleHistory
+              key={user.id}
               items={ownHistory}
               loading={ownHistoryBusy}
+              error={ownHistoryError}
+              onRefresh={loadOwnHistory}
             />
           </section>
         )}
