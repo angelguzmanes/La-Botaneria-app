@@ -1,0 +1,19 @@
+
+{
+  "name": "La Botanería - Club de Recompensas",
+  "short_name": "La Botanería",
+  "description": "Sellos, recompensas y promociones de La Botanería",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFF8EB",
+  "theme_color": "#A50000",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
