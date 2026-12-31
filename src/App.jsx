@@ -61,19 +61,23 @@ export default function App() {
   }
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#FFF8EB",
-      color: "#292018",
-      fontFamily: "Arial, sans-serif",
-      paddingBottom: 40
-    }}>
-      <header style={{
-        background: "white",
-        padding: "28px 20px",
-        textAlign: "center",
-        borderBottom: `5px solid ${amarillo}`
-      }}>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#FFF8EB",
+        color: "#292018",
+        fontFamily: "Arial, sans-serif",
+        paddingBottom: 40
+      }}
+    >
+      <header
+        style={{
+          background: "white",
+          padding: "28px 20px",
+          textAlign: "center",
+          borderBottom: `5px solid ${amarillo}`
+        }}
+      >
         <img
           src="/logo.png"
           alt="La Botanería"
@@ -86,29 +90,35 @@ export default function App() {
           }}
         />
 
-        <p style={{
-          fontWeight: 800,
-          color: rojo,
-          letterSpacing: 1,
-          marginBottom: 0
-        }}>
+        <p
+          style={{
+            fontWeight: 800,
+            color: rojo,
+            letterSpacing: 1,
+            marginBottom: 0
+          }}
+        >
           CLUB DE RECOMPENSAS
         </p>
       </header>
 
-      <div style={{
-        maxWidth: 480,
-        margin: "auto",
-        padding: 18
-      }}>
-        <section style={{
-          background: rojo,
-          color: "white",
-          padding: 24,
-          borderRadius: 22,
-          marginBottom: 20,
-          textAlign: "center"
-        }}>
+      <div
+        style={{
+          maxWidth: 480,
+          margin: "auto",
+          padding: 18
+        }}
+      >
+        <section
+          style={{
+            background: rojo,
+            color: "white",
+            padding: 24,
+            borderRadius: 22,
+            marginBottom: 20,
+            textAlign: "center"
+          }}
+        >
           <div style={{ fontSize: 36 }}>
             🔥🍗🔥
           </div>
@@ -123,10 +133,12 @@ export default function App() {
         </section>
 
         <section style={tarjeta}>
-          <h2 style={{
-            color: rojo,
-            marginTop: 0
-          }}>
+          <h2
+            style={{
+              color: rojo,
+              marginTop: 0
+            }}
+          >
             👋 ¡Bienvenido!
           </h2>
 
@@ -199,25 +211,26 @@ export default function App() {
                 </label>
               </div>
 
-              <button
-                type="submit"
-                style={boton}
-              >
+              <button type="submit" style={boton}>
                 Crear mi tarjeta
               </button>
 
-              <p style={{
-                fontSize: 12,
-                color: "#777",
-                textAlign: "center"
-              }}>
-                Demostración: todavía no se guardan
-                datos en una base de datos.
+              <p
+                style={{
+                  fontSize: 12,
+                  color: "#777",
+                  textAlign: "center"
+                }}
+              >
+                Versión de demostración.
+                Los datos todavía no se guardan.
               </p>
             </form>
           ) : (
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontSize: 40 }}>🎉</div>
+              <div style={{ fontSize: 40 }}>
+                🎉
+              </div>
 
               <h3 style={{ color: rojo }}>
                 ¡Bienvenido, {nombre}!
@@ -227,10 +240,12 @@ export default function App() {
                 Tu tarjeta de demostración está lista.
               </p>
 
-              <p style={{
-                fontSize: 13,
-                color: "#666"
-              }}>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: "#666"
+                }}
+              >
                 {correo}
               </p>
 
@@ -250,10 +265,12 @@ export default function App() {
               🏆
             </div>
 
-            <h2 style={{
-              color: rojo,
-              marginBottom: 6
-            }}>
+            <h2
+              style={{
+                color: rojo,
+                marginBottom: 6
+              }}
+            >
               Mi tarjeta de lealtad
             </h2>
 
@@ -264,70 +281,96 @@ export default function App() {
             </p>
           </div>
 
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(5, 1fr)",
-            gap: 10,
-            margin: "25px 0"
-          }}>
-            {Array.from({ length: 10 }, (_, i) => (
-              <div
-                key={i}
-                style={{
-                  aspectRatio: "1",
-                  borderRadius: "50%",
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  background:
-                    i < sellos
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+              gap: 10,
+              margin: "25px 0"
+            }}
+          >
+            {Array.from({ length: 10 }, (_, i) => {
+              const ganado = i < sellos;
+
+              return (
+                <div
+                  key={i}
+                  style={{
+                    aspectRatio: "1",
+                    minWidth: 0,
+                    borderRadius: "50%",
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    overflow: "hidden",
+                    background: ganado
                       ? amarillo
                       : "#FFF3D6",
-                  border: `2px solid ${
-                    i < sellos
-                      ? rojo
-                      : "#E9D7AF"
-                  }`,
-                  color: rojo,
-                  fontSize: 20,
-                  fontWeight: 900
-                }}
-              >
-                {i < sellos ? "★" : i + 1}
-              </div>
-            ))}
+                    border: `2px solid ${
+                      ganado ? rojo : "#E9D7AF"
+                    }`,
+                    color: rojo,
+                    fontSize: 20,
+                    fontWeight: 900
+                  }}
+                >
+                  {ganado ? (
+                    <img
+                      src="/pulpo-sello.png"
+                      alt="Sello de pulpo ganado"
+                      style={{
+                        display: "block",
+                        width: "76%",
+                        height: "76%",
+                        objectFit: "contain"
+                      }}
+                    />
+                  ) : (
+                    i + 1
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          <div style={{
-            background: "#F3E9DA",
-            height: 12,
-            borderRadius: 20,
-            overflow: "hidden"
-          }}>
-            <div style={{
-              width: `${sellos * 10}%`,
-              height: "100%",
-              background: rojo,
-              transition: "width .3s"
-            }} />
+          <div
+            style={{
+              background: "#F3E9DA",
+              height: 12,
+              borderRadius: 20,
+              overflow: "hidden"
+            }}
+          >
+            <div
+              style={{
+                width: `${sellos * 10}%`,
+                height: "100%",
+                background: rojo,
+                transition: "width .3s"
+              }}
+            />
           </div>
 
-          <p style={{
-            textAlign: "center",
-            fontWeight: 800,
-            color: rojo
-          }}>
+          <p
+            style={{
+              textAlign: "center",
+              fontWeight: 800,
+              color: rojo
+            }}
+          >
             {sellos} de 10 sellos
           </p>
 
           {sellos === 10 && (
-            <p style={{
-              background: "#FFF0B3",
-              padding: 14,
-              borderRadius: 12,
-              textAlign: "center",
-              fontWeight: 800
-            }}>
+            <p
+              style={{
+                background: "#FFF0B3",
+                padding: 14,
+                borderRadius: 12,
+                textAlign: "center",
+                fontWeight: 800
+              }}
+            >
               🎉 ¡Completaste tu tarjeta!
             </p>
           )}
@@ -354,12 +397,14 @@ export default function App() {
           </button>
         </section>
 
-        <section style={{
-          ...tarjeta,
-          background: "#FFF0B3",
-          textAlign: "center",
-          border: `2px solid ${amarillo}`
-        }}>
+        <section
+          style={{
+            ...tarjeta,
+            background: "#FFF0B3",
+            textAlign: "center",
+            border: `2px solid ${amarillo}`
+          }}
+        >
           <div style={{ fontSize: 42 }}>
             🎂
           </div>
@@ -368,11 +413,13 @@ export default function App() {
             ¡Tu cumpleaños sabe mejor!
           </h2>
 
-          <div style={{
-            fontSize: 36,
-            fontWeight: 900,
-            color: rojo
-          }}>
+          <div
+            style={{
+              fontSize: 36,
+              fontWeight: 900,
+              color: rojo
+            }}
+          >
             7 BONELESS
           </div>
 
@@ -386,19 +433,32 @@ export default function App() {
           </p>
         </section>
 
-        <footer style={{
-          textAlign: "center",
-          color: rojo,
-          padding: 18,
-          fontWeight: 800
-        }}>
-          ❤️ La Botanería
+        <footer
+          style={{
+            textAlign: "center",
+            padding: "24px 10px"
+          }}
+        >
+          <img
+            src="/logo.png"
+            alt="La Botanería"
+            style={{
+              display: "block",
+              width: "100%",
+              maxWidth: 150,
+              height: "auto",
+              margin: "0 auto 12px"
+            }}
+          />
 
-          <p style={{
-            fontSize: 12,
-            fontWeight: 400
-          }}>
-            Boneless • Alitas • Snacks
+          <p
+            style={{
+              fontSize: 12,
+              color: rojo,
+              margin: 0
+            }}
+          >
+            Club de Recompensas
           </p>
         </footer>
       </div>
