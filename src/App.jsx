@@ -1,118 +1,130 @@
 
-import React, {
-  useEffect,
-  useState,
-  useRef,
-  useCallback
-} from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Html5Qrcode } from "html5-qrcode";
 import { supabase } from "./supabase";
 
 const ROJO = "#A50000";
-const AMARILLO = "#FFC400";
+const ORO = "#FFC400";
 
-const tarjeta = {
-  background: "#FFFFFF",
+const card = {
+  background: "white",
   borderRadius: 22,
   padding: 22,
   marginBottom: 20,
-  boxShadow: "0 6px 24px rgba(90,30,0,.09)"
+  boxShadow: "0 6px 24px #5a1e0017"
 };
 
-const boton = {
+const btn = {
   width: "100%",
   padding: 15,
-  border: "none",
+  border: 0,
   borderRadius: 14,
   background: ROJO,
   color: "white",
   fontSize: 16,
   fontWeight: 800,
-  cursor: "pointer",
-  marginTop: 10
+  marginTop: 10,
+  cursor: "pointer"
 };
 
-const secundario = {
-  ...boton,
+const soft = {
+  ...btn,
   background: "#F5E9DD",
   color: ROJO
 };
 
-const campo = {
+const input = {
   boxSizing: "border-box",
   width: "100%",
   padding: 14,
-  borderRadius: 12,
+  margin: "8px 0 14px",
   border: "1px solid #E5D9CD",
+  borderRadius: 12,
   fontSize: 16,
-  marginTop: 8,
-  marginBottom: 14,
   background: "#FFFDF9",
   color: "#292018"
 };
 
-const uuidValido = (valor) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    valor
-  );
+const validUUID = x =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 
-function EscanerQR({ alLeer, alError }) {
-  const lectorRef = useRef(null);
+const titles = {
+  stamp: "🐙 Sellos recibidos",
+  reward: "🎁 Recompensas canjeadas",
+  birthday: "🎂 Regalo de cumpleaños"
+};
 
+const formatDate = date =>
+  new Date(date).toLocaleString("es-MX", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+
+function History({ rows, admin = false }) {
+  if (!rows.length) {
+    return <p>Aún no hay movimientos registrados.</p>;
+  }
+
+  return rows.map(m => (
+    <div key={m.movement_id} style={{
+      background: "white",
+      border: "1px solid #E9D7AF",
+      borderRadius: 12,
+      padding: 12,
+      marginTop: 10
+    }}>
+      <p style={{
+        color: ROJO,
+        fontWeight: 800,
+        marginTop: 0
+      }}>
+        {titles[m.kind] || m.kind}
+      </p>
+      <p>Cantidad: <b>{m.amount}</b></p>
+      <p style={{ fontSize: 13 }}>
+        {formatDate(m.created_at)}
+      </p>
+      {admin && (
+        <p style={{ fontSize: 13 }}>
+          Administrador: {m.admin_name || "No identificado"}
+        </p>
+      )}
+    </div>
+  ));
+}
+
+function Scanner({ found, fail }) {
   useEffect(() => {
-    let cancelado = false;
-    let detectado = false;
+    const qr = new Html5Qrcode("qr-reader");
+    let closed = false;
+    let scanned = false;
 
-    const lector = new Html5Qrcode("lector-botaneria");
-    lectorRef.current = lector;
-
-    async function abrir() {
-      try {
-        await lector.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: { width: 220, height: 220 }
-          },
-          (texto) => {
-            if (cancelado || detectado) return;
-            detectado = true;
-            alLeer(texto.trim());
-          },
-          () => {}
-        );
-
-        if (cancelado) {
-          await lector.stop().catch(() => {});
-          await lector.clear().catch(() => {});
+    qr.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 220 },
+      text => {
+        if (!closed && !scanned) {
+          scanned = true;
+          found(text.trim());
         }
-      } catch (err) {
-        if (!cancelado) {
-          alError(
-            "No se pudo abrir la cámara. Revisa sus permisos."
-          );
-        }
-      }
-    }
-
-    abrir();
+      },
+      () => {}
+    ).then(() => {
+      if (closed) qr.stop().catch(() => {});
+    }).catch(() => {
+      if (!closed) fail("No se pudo abrir la cámara.");
+    });
 
     return () => {
-      cancelado = true;
-      lector.stop()
-        .catch(() => {})
-        .then(() => lector.clear().catch(() => {}));
+      closed = true;
+      qr.stop().catch(() => {});
     };
-  }, [alLeer, alError]);
+  }, [found, fail]);
 
   return (
     <div>
-      <div id="lector-botaneria" style={{
-        width: "100%",
-        borderRadius: 14,
-        overflow: "hidden"
-      }} />
+      <div id="qr-reader" style={{ width: "100%" }} />
       <p style={{ textAlign: "center", fontSize: 13 }}>
         Coloca el QR del cliente frente a la cámara.
       </p>
@@ -121,456 +133,386 @@ function EscanerQR({ alLeer, alError }) {
 }
 
 export default function App() {
-  const [modo, setModo] = useState("entrar");
-  const [nombre, setNombre] = useState("");
-  const [apellido, setApellido] = useState("");
-  const [correo, setCorreo] = useState("");
-  const [cumple, setCumple] = useState("");
-  const [codigo, setCodigo] = useState("");
-
-  const [usuario, setUsuario] = useState(null);
-  const [perfil, setPerfil] = useState(null);
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [wallet, setWallet] = useState(null);
 
-  const [iniciando, setIniciando] = useState(true);
-  const [cargando, setCargando] = useState(false);
-  const [esperandoCodigo, setEsperandoCodigo] =
-    useState(false);
-
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [mensaje, setMensaje] = useState("");
+  const [message, setMessage] = useState("");
 
-  const [escaneando, setEscaneando] = useState(false);
-  const [clienteId, setClienteId] = useState("");
-  const [cliente, setCliente] = useState(null);
-  const [cantidad, setCantidad] = useState("1");
-  const [cantidadCanje, setCantidadCanje] = useState("1");
+  const [mode, setMode] = useState("login");
+  const [waiting, setWaiting] = useState(false);
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [email, setEmail] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [code, setCode] = useState("");
 
-  const [historial, setHistorial] = useState([]);
-  const [cargandoHistorial, setCargandoHistorial] =
-    useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [clientId, setClientId] = useState("");
+  const [client, setClient] = useState(null);
+  const [stampsQty, setStampsQty] = useState("1");
+  const [redeemQty, setRedeemQty] = useState("1");
 
-  const esAdmin = perfil?.is_admin === true;
-  const sellos = wallet?.stamps ?? 0;
-  const recompensas = wallet?.rewards ?? 0;
+  const [history, setHistory] = useState([]);
+  const [ownHistory, setOwnHistory] = useState([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [ownHistoryBusy, setOwnHistoryBusy] = useState(false);
+  const [ownHistoryError, setOwnHistoryError] = useState("");
 
-  useEffect(() => {
-    if (!supabase) {
-      setError("No se pudo conectar con Supabase.");
-      setIniciando(false);
-      return;
-    }
+  const admin = profile?.is_admin === true;
+  const stamps = wallet?.stamps ?? 0;
+  const rewards = wallet?.rewards ?? 0;
 
-    let activo = true;
+  const validStamps =
+    Number.isInteger(Number(stampsQty)) &&
+    Number(stampsQty) >= 1 &&
+    Number(stampsQty) <= 50;
 
-    const { data: listener } =
-      supabase.auth.onAuthStateChange(
-        (_evento, sesion) => {
-          if (activo) {
-            setUsuario(sesion?.user || null);
-          }
-        }
-      );
+  const validRedeem = Boolean(
+    client &&
+    Number.isInteger(Number(redeemQty)) &&
+    Number(redeemQty) >= 1 &&
+    Number(redeemQty) <= 50 &&
+    Number(redeemQty) <= client.rewards
+  );
 
-    supabase.auth.getSession()
-      .then(({ data, error: err }) => {
-        if (!activo) return;
-        if (err) setError(err.message);
-        setUsuario(data?.session?.user || null);
-        setIniciando(false);
-      })
-      .catch((err) => {
-        if (!activo) return;
-        setError(err.message);
-        setIniciando(false);
-      });
-
-    return () => {
-      activo = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  const cargarTarjeta = useCallback(async (user) => {
-    if (!supabase || !user) return;
-
+  async function loadCard(u) {
     const [p, w] = await Promise.all([
       supabase.from("profiles")
         .select("first_name,last_name,birthday,is_admin")
-        .eq("id", user.id)
-        .single(),
-
+        .eq("id", u.id).single(),
       supabase.from("wallets")
-        .select(
-          "stamps,rewards,birthday_redeemed_year"
-        )
-        .eq("user_id", user.id)
-        .single()
+        .select("stamps,rewards,birthday_redeemed_year")
+        .eq("user_id", u.id).single()
     ]);
 
     if (p.error) throw p.error;
     if (w.error) throw w.error;
 
-    setPerfil(p.data);
+    setProfile(p.data);
     setWallet(w.data);
+  }
+
+  const loadOwnHistory = useCallback(async () => {
+    if (!supabase) return;
+
+    setOwnHistoryBusy(true);
+    setOwnHistoryError("");
+
+    try {
+      const { data, error: err } = await supabase.rpc(
+        "customer_movement_history"
+      );
+      if (err) throw err;
+      setOwnHistory(data || []);
+    } catch (e) {
+      setOwnHistoryError(
+        "No se pudo cargar tu historial: " + e.message
+      );
+    } finally {
+      setOwnHistoryBusy(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (!usuario) {
-      setPerfil(null);
-      setWallet(null);
+    if (!supabase) {
+      setError("Falta configurar Supabase.");
+      setLoading(false);
       return;
     }
 
-    setPerfil(null);
-    setWallet(null);
-    setCorreo(usuario.email || "");
+    let active = true;
 
-    cargarTarjeta(usuario).catch((err) => {
-      setError(
-        "No se pudo cargar la tarjeta: " +
-        err.message
-      );
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      (_, session) => {
+        if (active) setUser(session?.user || null);
+      }
+    );
+
+    supabase.auth.getSession().then(({ data, error: err }) => {
+      if (active) {
+        if (err) setError(err.message);
+        setUser(data?.session?.user || null);
+        setLoading(false);
+      }
+    }).catch(e => {
+      if (active) {
+        setError(e.message);
+        setLoading(false);
+      }
     });
-  }, [usuario?.id, cargarTarjeta]);
 
-  function cambiarModo(nuevoModo) {
-    setModo(nuevoModo);
-    setEsperandoCodigo(false);
-    setCodigo("");
-    setError("");
-    setMensaje("");
-  }
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
-  async function enviarCodigo(e) {
-    e.preventDefault();
-    setError("");
-    setMensaje("");
-
-    if (!supabase) return;
-
-    if (
-      modo === "registro" &&
-      (!nombre.trim() || !apellido.trim() || !cumple)
-    ) {
-      setError("Completa todos los campos.");
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      setWallet(null);
+      setOwnHistory([]);
       return;
     }
 
-    setCargando(true);
+    setEmail(user.email || "");
+    loadCard(user).catch(e => setError(e.message));
+    loadOwnHistory();
+  }, [user?.id, loadOwnHistory]);
+
+  async function sendCode(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
 
     try {
-      const email = correo.trim().toLowerCase();
+      if (
+        mode === "register" &&
+        (!first.trim() || !last.trim() || !birthday)
+      ) {
+        throw new Error("Completa todos los campos.");
+      }
 
-      const options = modo === "registro"
+      const options = mode === "register"
         ? {
             shouldCreateUser: true,
             data: {
-              first_name: nombre.trim(),
-              last_name: apellido.trim(),
-              birthday: cumple
+              first_name: first.trim(),
+              last_name: last.trim(),
+              birthday
             }
           }
         : { shouldCreateUser: false };
 
       const { error: err } =
         await supabase.auth.signInWithOtp({
-          email,
+          email: email.trim().toLowerCase(),
           options
         });
 
       if (err) throw err;
 
-      setCorreo(email);
-      setEsperandoCodigo(true);
-      setMensaje(
-        "Revisa tu correo para obtener el código."
-      );
-    } catch (err) {
-      setError(err.message);
+      setWaiting(true);
+      setMessage("Revisa tu correo para obtener el código.");
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setCargando(false);
+      setBusy(false);
     }
   }
 
-  async function verificarCodigo(e) {
+  async function verify(e) {
     e.preventDefault();
+    setBusy(true);
     setError("");
-    setMensaje("");
-
-    if (!/^\d{6}$/.test(codigo.trim())) {
-      setError("Introduce un código de seis dígitos.");
-      return;
-    }
-
-    setCargando(true);
 
     try {
       const { data, error: err } =
         await supabase.auth.verifyOtp({
-          email: correo.trim().toLowerCase(),
-          token: codigo.trim(),
+          email: email.trim().toLowerCase(),
+          token: code.trim(),
           type: "email"
         });
 
       if (err) throw err;
-      if (!data.user) {
-        throw new Error("No se pudo verificar la cuenta.");
-      }
+      if (!data.user) throw new Error("Código no válido.");
 
-      setUsuario(data.user);
-      setEsperandoCodigo(false);
-      setCodigo("");
-      setMensaje("¡Correo verificado correctamente!");
-    } catch (err) {
-      setError(err.message);
+      setUser(data.user);
+      setWaiting(false);
+      setCode("");
+      setMessage("¡Correo verificado!");
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setCargando(false);
+      setBusy(false);
     }
   }
 
-  async function cerrarSesion() {
-    if (!supabase) return;
-
-    setCargando(true);
-    setError("");
-
-    const { error: err } =
-      await supabase.auth.signOut();
+  async function logout() {
+    const { error: err } = await supabase.auth.signOut();
 
     if (err) {
       setError(err.message);
-    } else {
-      setUsuario(null);
-      setPerfil(null);
-      setWallet(null);
-      setModo("entrar");
-      setNombre("");
-      setApellido("");
-      setCorreo("");
-      setCumple("");
-      setCodigo("");
-      setEsperandoCodigo(false);
-      setEscaneando(false);
-      setCliente(null);
-      setClienteId("");
-      setHistorial([]);
-      setMensaje("");
+      return;
     }
 
-    setCargando(false);
+    setUser(null);
+    setClient(null);
+    setHistory([]);
+    setOwnHistory([]);
+    setScanning(false);
+    setWaiting(false);
+    setMode("login");
+    setEmail("");
+    setMessage("");
   }
 
-  const cargarHistorial = useCallback(async (id) => {
-    if (!supabase) return;
-
-    setCargandoHistorial(true);
+  async function loadHistory(id) {
+    setHistoryBusy(true);
 
     try {
-      const { data, error: err } =
-        await supabase.rpc(
-          "admin_movement_history",
-          { p_customer_id: id }
-        );
+      const { data, error: err } = await supabase.rpc(
+        "admin_movement_history",
+        { p_customer_id: id }
+      );
 
       if (err) throw err;
-      setHistorial(data || []);
-    } catch (err) {
-      setError(
-        "No se pudo cargar el historial: " +
-        err.message
-      );
-      setHistorial([]);
+      setHistory(data || []);
+    } catch (e) {
+      setError("Historial: " + e.message);
+      setHistory([]);
     } finally {
-      setCargandoHistorial(false);
+      setHistoryBusy(false);
+    }
+  }
+
+  const findClient = useCallback(async id => {
+    const cleanId = id.trim();
+
+    setError("");
+    setMessage("");
+    setClient(null);
+    setHistory([]);
+
+    if (!validUUID(cleanId)) {
+      setError("Identificador del cliente inválido.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { data, error: err } = await supabase.rpc(
+        "admin_customer_lookup",
+        { p_customer_id: cleanId }
+      );
+
+      if (err) throw err;
+      if (!data?.length) {
+        throw new Error("Cliente no encontrado.");
+      }
+
+      setClient(data[0]);
+      setClientId(cleanId);
+      setRedeemQty("1");
+      await loadHistory(cleanId);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
     }
   }, []);
 
-  const buscarCliente = useCallback(
-    async (id) => {
-      const uuid = id.trim();
-      setError("");
-      setMensaje("");
-      setCliente(null);
-      setHistorial([]);
+  const onScanned = useCallback(text => {
+    setScanning(false);
+    setClientId(text);
+    findClient(text);
+  }, [findClient]);
 
-      if (!uuidValido(uuid)) {
-        setError("El código del cliente no es válido.");
-        return;
-      }
+  const onScanError = useCallback(text => {
+    setScanning(false);
+    setError(text);
+  }, []);
 
-      if (!esAdmin) {
-        setError("No autorizado.");
-        return;
-      }
+  async function apply(kind) {
+    if (!admin || !client || busy) return;
 
-      setCargando(true);
-
-      try {
-        const { data, error: err } =
-          await supabase.rpc(
-            "admin_customer_lookup",
-            { p_customer_id: uuid }
-          );
-
-        if (err) throw err;
-        if (!data?.length) {
-          throw new Error("Cliente no encontrado.");
-        }
-
-        setCliente(data[0]);
-        setClienteId(uuid);
-        setCantidad("1");
-        setCantidadCanje("1");
-
-        await cargarHistorial(uuid);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setCargando(false);
-      }
-    },
-    [esAdmin, cargarHistorial]
-  );
-
-  const qrLeido = useCallback(
-    (texto) => {
-      setEscaneando(false);
-      setClienteId(texto);
-      buscarCliente(texto);
-    },
-    [buscarCliente]
-  );
-
-  const errorCamara = useCallback(
-    (texto) => {
-      setEscaneando(false);
-      setError(texto);
-    },
-    []
-  );
-
-  async function aplicarOperacion(operacion) {
-    if (!esAdmin || !cliente || cargando) return;
-
-    const n = operacion === "stamp"
-      ? Number(cantidad)
-      : operacion === "reward"
-        ? Number(cantidadCanje)
+    const qty = kind === "stamp"
+      ? Number(stampsQty)
+      : kind === "reward"
+        ? Number(redeemQty)
         : 1;
 
-    if (
-      !Number.isInteger(n) ||
-      n < 1 ||
-      n > 50
-    ) {
-      setError("La cantidad debe ser de 1 a 50.");
+    if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+      setError("Introduce una cantidad válida de 1 a 50.");
       return;
     }
 
-    if (
-      operacion === "reward" &&
-      n > cliente.rewards
-    ) {
-      setError(
-        `Solo tiene ${cliente.rewards} recompensas disponibles.`
-      );
+    if (kind === "reward" && qty > client.rewards) {
+      setError("El cliente no tiene suficientes recompensas.");
       return;
     }
 
-    const descripcion = operacion === "stamp"
-      ? `agregar ${n} sello(s)`
-      : operacion === "reward"
-        ? `canjear ${n} recompensa(s)`
+    const action = kind === "stamp"
+      ? "agregar sellos"
+      : kind === "reward"
+        ? "canjear platos gratis"
         : "registrar el regalo de cumpleaños";
 
     if (!window.confirm(
-      `¿Confirmas ${descripcion} para ${cliente.full_name}?`
+      `¿Confirmas ${action} (cantidad: ${qty}) para ${client.full_name}?`
     )) return;
 
-    setCargando(true);
+    setBusy(true);
     setError("");
-    setMensaje("");
+    setMessage("");
 
     try {
-      const { error: err } =
-        await supabase.rpc("admin_apply", {
-          customer_id: cliente.customer_id,
-          operation: operacion,
-          quantity: n
-        });
+      const id = client.customer_id;
+
+      const { error: err } = await supabase.rpc(
+        "admin_apply",
+        {
+          customer_id: id,
+          operation: kind,
+          quantity: qty
+        }
+      );
 
       if (err) throw err;
 
-      setMensaje("¡Operación registrada correctamente!");
+      setMessage("¡Operación registrada correctamente!");
 
-      const { data, error: lookupError } =
-        await supabase.rpc(
-          "admin_customer_lookup",
-          { p_customer_id: cliente.customer_id }
-        );
+      const { data, error: lookupError } = await supabase.rpc(
+        "admin_customer_lookup",
+        { p_customer_id: id }
+      );
 
-      if (!lookupError && data?.length) {
-        setCliente(data[0]);
+      if (lookupError || !data?.length) {
+        setClient(null);
+        setMessage("Guardado. Busca nuevamente al cliente.");
       } else {
-        setCliente(null);
-        setMensaje(
-          "Movimiento guardado. Busca de nuevo al cliente para confirmar su saldo."
-        );
+        setClient(data[0]);
       }
 
-      await cargarHistorial(cliente.customer_id);
+      await loadHistory(id);
 
-      if (usuario?.id === cliente.customer_id) {
-        await cargarTarjeta(usuario);
+      if (user?.id === id) {
+        await loadCard(user);
+        await loadOwnHistory();
       }
 
-      setCantidad("1");
-      setCantidadCanje("1");
-    } catch (err) {
-      setError(err.message);
+      setStampsQty("1");
+      setRedeemQty("1");
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setCargando(false);
+      setBusy(false);
     }
   }
 
-  const cantidadSellos = Number(cantidad);
-  const cantidadPremios = Number(cantidadCanje);
+  function changeMode(next) {
+    setMode(next);
+    setWaiting(false);
+    setCode("");
+    setError("");
+    setMessage("");
+  }
 
-  const sellosValidos =
-    Number.isInteger(cantidadSellos) &&
-    cantidadSellos >= 1 &&
-    cantidadSellos <= 50;
-
-  const canjeValido =
-    Number.isInteger(cantidadPremios) &&
-    cantidadPremios >= 1 &&
-    cantidadPremios <= 50 &&
-    cliente &&
-    cantidadPremios <= cliente.rewards;
-
-  const mesCumple = Number(
-    perfil?.birthday?.slice(5, 7)
+  const birthdayMonth = Number(
+    profile?.birthday?.slice(5, 7)
   );
 
-  const cumpleDisponible =
-    mesCumple === new Date().getMonth() + 1 &&
+  const birthdayAvailable =
+    birthdayMonth === new Date().getMonth() + 1 &&
     wallet?.birthday_redeemed_year !==
       new Date().getFullYear();
 
-  const fechaMovimiento = (fecha) =>
-    new Date(fecha).toLocaleString("es-MX", {
-      dateStyle: "medium",
-      timeStyle: "short"
-    });
-
-  const tipoMovimiento = (tipo) => {
-    if (tipo === "stamp") return "🐙 Sellos agregados";
-    if (tipo === "reward") return "🎁 Premios canjeados";
-    if (tipo === "birthday") return "🎂 Regalo de cumpleaños";
-    return tipo;
-  };
-  
   return (
     <main style={{
       minHeight: "100vh",
@@ -583,16 +525,15 @@ export default function App() {
         background: "white",
         padding: "28px 20px",
         textAlign: "center",
-        borderBottom: `5px solid ${AMARILLO}`
+        borderBottom: `5px solid ${ORO}`
       }}>
         <img
           src="/logo.png"
           alt="La Botanería"
           style={{
-            display: "block",
             width: "100%",
             maxWidth: 290,
-            margin: "0 auto"
+            height: "auto"
           }}
         />
         <p style={{
@@ -604,22 +545,16 @@ export default function App() {
         </p>
       </header>
 
-      <div style={{
-        maxWidth: 480,
-        margin: "auto",
-        padding: 18
-      }}>
+      <div style={{ maxWidth: 480, margin: "auto", padding: 18 }}>
         <section style={{
           background: ROJO,
           color: "white",
-          padding: 24,
           borderRadius: 22,
+          padding: 24,
           textAlign: "center",
           marginBottom: 20
         }}>
-          <div style={{ fontSize: 36 }}>
-            🔥🍗🔥
-          </div>
+          <div style={{ fontSize: 34 }}>🔥🍗🔥</div>
           <h2>¡Come, disfruta y gana!</h2>
           <p>
             Compra 10 platos grandes y el 11.º
@@ -627,185 +562,130 @@ export default function App() {
           </p>
         </section>
 
-        <section style={tarjeta}>
-          {error && (
-            <p role="alert" style={{
-              background: "#FFE5E5",
-              color: ROJO,
-              padding: 12,
-              borderRadius: 10
-            }}>
-              {error}
-            </p>
-          )}
+        <section style={card}>
+          {error && <p role="alert" style={{
+            background: "#FFE5E5",
+            color: ROJO,
+            padding: 12,
+            borderRadius: 10
+          }}>{error}</p>}
 
-          {mensaje && (
-            <p role="status" style={{
-              background: "#FFF0B3",
-              padding: 12,
-              borderRadius: 10
-            }}>
-              {mensaje}
-            </p>
-          )}
+          {message && <p role="status" style={{
+            background: "#FFF0B3",
+            padding: 12,
+            borderRadius: 10
+          }}>{message}</p>}
 
-          {iniciando ? (
+          {loading ? (
             <p>Comprobando sesión...</p>
-          ) : !usuario && !esperandoCodigo ? (
+          ) : !user && !waiting ? (
             <>
-              <h2 style={{ color: ROJO }}>
-                👋 ¡Bienvenido!
-              </h2>
+              <h2 style={{ color: ROJO }}>👋 ¡Bienvenido!</h2>
 
-              <div style={{
-                display: "flex",
-                gap: 10
-              }}>
-                <button
-                  type="button"
-                  style={{
-                    ...boton,
-                    fontSize: 14,
-                    background: modo === "entrar"
-                      ? ROJO : "#F5E9DD",
-                    color: modo === "entrar"
-                      ? "white" : ROJO
-                  }}
-                  onClick={() => cambiarModo("entrar")}
-                >
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" style={{
+                  ...btn,
+                  fontSize: 14,
+                  background: mode === "login" ? ROJO : "#F5E9DD",
+                  color: mode === "login" ? "white" : ROJO
+                }} onClick={() => changeMode("login")}>
                   Ya tengo cuenta
                 </button>
 
-                <button
-                  type="button"
-                  style={{
-                    ...boton,
-                    fontSize: 14,
-                    background: modo === "registro"
-                      ? ROJO : "#F5E9DD",
-                    color: modo === "registro"
-                      ? "white" : ROJO
-                  }}
-                  onClick={() => cambiarModo("registro")}
-                >
+                <button type="button" style={{
+                  ...btn,
+                  fontSize: 14,
+                  background: mode === "register" ? ROJO : "#F5E9DD",
+                  color: mode === "register" ? "white" : ROJO
+                }} onClick={() => changeMode("register")}>
                   Registrarme
                 </button>
               </div>
 
-              <form onSubmit={enviarCodigo}>
-                {modo === "registro" && (
+              <form onSubmit={sendCode}>
+                {mode === "register" && (
                   <>
                     <label>Nombre</label>
-                    <input
-                      style={campo}
-                      value={nombre}
-                      onChange={e => setNombre(e.target.value)}
-                      required
-                    />
+                    <input style={input} value={first}
+                      onChange={e => setFirst(e.target.value)}
+                      required />
 
                     <label>Apellido</label>
-                    <input
-                      style={campo}
-                      value={apellido}
-                      onChange={e => setApellido(e.target.value)}
-                      required
-                    />
+                    <input style={input} value={last}
+                      onChange={e => setLast(e.target.value)}
+                      required />
                   </>
                 )}
 
                 <label>Correo electrónico</label>
-                <input
-                  type="email"
-                  style={campo}
-                  value={correo}
-                  onChange={e => setCorreo(e.target.value)}
-                  placeholder="ejemplo@correo.com"
-                  required
-                />
+                <input type="email" style={input} value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required />
 
-                {modo === "registro" && (
+                {mode === "register" && (
                   <>
                     <label>Fecha de cumpleaños</label>
-                    <input
-                      type="date"
-                      style={campo}
-                      value={cumple}
-                      onChange={e => setCumple(e.target.value)}
-                      required
-                    />
+                    <input type="date" style={input} value={birthday}
+                      onChange={e => setBirthday(e.target.value)}
+                      required />
                   </>
                 )}
 
-                <button style={boton} disabled={cargando}>
-                  {cargando ? "Enviando..." : "Enviarme código"}
+                <button style={btn} disabled={busy}>
+                  {busy ? "Enviando..." : "Enviarme código"}
                 </button>
               </form>
             </>
-          ) : !usuario && esperandoCodigo ? (
-            <form onSubmit={verificarCodigo}>
-              <h2 style={{ color: ROJO }}>
-                Verifica tu correo
-              </h2>
-              <p>Enviamos un código a {correo}</p>
+          ) : !user && waiting ? (
+            <form onSubmit={verify}>
+              <h2 style={{ color: ROJO }}>Verifica tu correo</h2>
+              <p>Enviamos el código a {email}</p>
               <input
-                style={{
-                  ...campo,
-                  textAlign: "center",
-                  fontSize: 24
-                }}
+                style={input}
+                value={code}
                 placeholder="000000"
                 inputMode="numeric"
-                autoComplete="one-time-code"
                 maxLength={6}
-                value={codigo}
+                autoComplete="one-time-code"
                 onChange={e =>
-                  setCodigo(e.target.value.replace(/\D/g, ""))
+                  setCode(e.target.value.replace(/\D/g, ""))
                 }
                 required
               />
-              <button style={boton} disabled={cargando}>
+              <button style={btn} disabled={busy}>
                 Verificar código
               </button>
-              <button
-                type="button"
-                style={secundario}
+              <button type="button" style={soft}
                 onClick={() => {
-                  setEsperandoCodigo(false);
-                  setCodigo("");
-                  setError("");
-                }}
-              >
+                  setWaiting(false);
+                  setCode("");
+                }}>
                 Volver
               </button>
             </form>
           ) : (
             <div style={{ textAlign: "center" }}>
               <h2 style={{ color: ROJO }}>
-                ¡Hola, {perfil?.first_name || "cliente"}!
+                ¡Hola, {profile?.first_name || "cliente"}!
               </h2>
               <p>Tu sesión está iniciada.</p>
-              {esAdmin && (
-                <p style={{
-                  color: ROJO,
-                  fontWeight: 800
-                }}>
-                  🔐 Cuenta administradora
-                </p>
-              )}
-              <button
-                type="button"
-                style={secundario}
-                onClick={cerrarSesion}
-                disabled={cargando}
-              >
+
+              {admin && <p style={{
+                color: ROJO,
+                fontWeight: 800
+              }}>
+                🔐 Cuenta administradora
+              </p>}
+
+              <button style={soft} onClick={logout}>
                 Cerrar sesión
               </button>
             </div>
           )}
         </section>
 
-        {usuario && (
-          <section style={tarjeta}>
+        {user && (
+          <section style={card}>
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 32 }}>🏆</div>
               <h2 style={{ color: ROJO }}>
@@ -817,8 +697,7 @@ export default function App() {
               <>
                 <div style={{
                   display: "grid",
-                  gridTemplateColumns:
-                    "repeat(5, minmax(0, 1fr))",
+                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
                   gap: 10,
                   margin: "25px 0"
                 }}>
@@ -830,236 +709,229 @@ export default function App() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      background: i < sellos
-                        ? AMARILLO : "#FFF3D6",
+                      background: i < stamps ? ORO : "#FFF3D6",
                       border: `2px solid ${
-                        i < sellos ? ROJO : "#E9D7AF"
+                        i < stamps ? ROJO : "#E9D7AF"
                       }`,
                       color: ROJO,
                       fontWeight: 900
                     }}>
-                      {i < sellos ? (
-                        <img
-                          src="/pulpo-sello.png"
+                      {i < stamps ? (
+                        <img src="/pulpo-sello.png"
                           alt="Sello ganado"
                           style={{
                             width: "76%",
                             height: "76%",
                             objectFit: "contain"
-                          }}
-                        />
+                          }} />
                       ) : i + 1}
                     </div>
                   ))}
                 </div>
 
                 <div style={{
-                  height: 12,
                   background: "#F3E9DA",
+                  height: 12,
                   borderRadius: 20,
                   overflow: "hidden"
                 }}>
                   <div style={{
-                    width: `${sellos * 10}%`,
                     height: "100%",
+                    width: `${stamps * 10}%`,
                     background: ROJO
                   }} />
                 </div>
 
                 <p style={{
+                  textAlign: "center",
                   color: ROJO,
-                  fontWeight: 800,
-                  textAlign: "center"
+                  fontWeight: 800
                 }}>
-                  {sellos} de 10 sellos
+                  {stamps} de 10 sellos
                 </p>
 
                 <p style={{ textAlign: "center" }}>
-                  Premios disponibles: {recompensas}
+                  Premios disponibles: {rewards}
                 </p>
 
-                {recompensas > 0 && (
+                {rewards > 0 && (
                   <div style={{
                     background: "#FFF0B3",
-                    border: `2px solid ${AMARILLO}`,
+                    border: `2px solid ${ORO}`,
                     borderRadius: 18,
                     padding: 20,
-                    margin: "20px 0",
-                    textAlign: "center"
+                    textAlign: "center",
+                    margin: "20px 0"
                   }}>
-                    <div style={{ fontSize: 44 }}>🎁</div>
-
+                    <div style={{ fontSize: 42 }}>🎁</div>
                     <h2 style={{ color: ROJO }}>
                       ¡Gracias a tu lealtad!
                     </h2>
-
-                    <p>
-                      Has obtenido:
-                    </p>
+                    <p>Has obtenido:</p>
 
                     <div style={{
                       fontSize: 42,
                       fontWeight: 900,
                       color: ROJO
                     }}>
-                      {recompensas}
+                      {rewards}
                     </div>
 
                     <h3 style={{ color: ROJO }}>
-                      {recompensas === 1
+                      {rewards === 1
                         ? "Plato grande combinado"
                         : "Platos grandes combinados"}
                     </h3>
 
-                    <p style={{ fontWeight: 800 }}>
-                      ¡Completamente gratis!
-                    </p>
-
-                    <p style={{ fontSize: 13 }}>
+                    <p><b>¡Completamente gratis!</b></p>
+                    <p>
                       Puedes acumular tus recompensas
-                      y canjearlas cuando tú quieras.
-                      Muéstralas al personal de
-                      La Botanería.
+                      y canjearlas cuando quieras.
                     </p>
                   </div>
                 )}
 
                 <div style={{
                   textAlign: "center",
-                  padding: 20,
                   background: "#FFF8EB",
+                  padding: 20,
                   borderRadius: 16
                 }}>
-                  <QRCodeSVG value={usuario.id} size={175} />
+                  <QRCodeSVG value={user.id} size={175} />
                   <p>Mi código QR</p>
                   <small>Muéstralo al pagar.</small>
                 </div>
 
-                <button
-                  type="button"
-                  style={boton}
-                  onClick={async () => {
-                    setError("");
-                    try {
-                      await cargarTarjeta(usuario);
-                      setMensaje("Tarjeta actualizada.");
-                    } catch (err) {
-                      setError(err.message);
-                    }
-                  }}
-                >
+                <button style={btn} onClick={async () => {
+                  setError("");
+                  try {
+                    await loadCard(user);
+                    await loadOwnHistory();
+                    setMessage("Tarjeta actualizada.");
+                  } catch (e) {
+                    setError(e.message);
+                  }
+                }}>
                   Actualizar mis sellos
                 </button>
+
+                <div style={{
+                  marginTop: 22,
+                  background: "#FFF8EB",
+                  border: "1px solid #E9D7AF",
+                  borderRadius: 16,
+                  padding: 16
+                }}>
+                  <h3 style={{ color: ROJO }}>
+                    📋 Mi historial de movimientos
+                  </h3>
+
+                  <p style={{ fontSize: 13 }}>
+                    Consulta cuándo recibiste sellos
+                    y cuándo canjeaste recompensas.
+                  </p>
+
+                  <button style={soft}
+                    disabled={ownHistoryBusy}
+                    onClick={loadOwnHistory}>
+                    {ownHistoryBusy
+                      ? "Actualizando..."
+                      : "Actualizar historial"}
+                  </button>
+
+                  {ownHistoryError && (
+                    <p role="alert" style={{
+                      color: ROJO,
+                      fontSize: 13
+                    }}>
+                      {ownHistoryError}
+                    </p>
+                  )}
+
+                  <History rows={ownHistory} />
+                </div>
               </>
             ) : (
-              <p>
-                Cargando tarjeta. Si no aparece,
-                revisa el mensaje de error.
-              </p>
+              <p>Cargando tarjeta...</p>
             )}
           </section>
         )}
 
-        {usuario && esAdmin && (
-          <section style={tarjeta}>
+        {user && admin && (
+          <section style={card}>
             <h2 style={{ color: ROJO }}>
               🔐 Panel de administrador
             </h2>
 
-            <button
-              type="button"
-              style={boton}
-              onClick={() => {
-                setError("");
-                setEscaneando(!escaneando);
-              }}
-            >
-              {escaneando
+            <button style={btn}
+              onClick={() => setScanning(!scanning)}>
+              {scanning
                 ? "Cerrar cámara"
                 : "📷 Escanear QR del cliente"}
             </button>
 
-            {escaneando && (
-              <div style={{ marginTop: 16 }}>
-                <EscanerQR
-                  alLeer={qrLeido}
-                  alError={errorCamara}
-                />
-              </div>
+            {scanning && (
+              <Scanner found={onScanned} fail={onScanError} />
             )}
 
-            <p style={{ textAlign: "center" }}>
-              O introduce el identificador manualmente:
-            </p>
+            <p>O introduce el identificador manualmente:</p>
 
             <label>ID del cliente</label>
-            <input
-              style={campo}
-              value={clienteId}
+            <input style={input}
+              value={clientId}
               placeholder="UUID del cliente"
               onChange={e => {
-                setClienteId(e.target.value);
-                setCliente(null);
-                setHistorial([]);
-              }}
-            />
+                setClientId(e.target.value);
+                setClient(null);
+                setHistory([]);
+              }} />
 
-            <button
-              type="button"
-              style={secundario}
-              disabled={cargando || !clienteId.trim()}
-              onClick={() => buscarCliente(clienteId)}
-            >
+            <button style={soft}
+              disabled={busy || !clientId.trim()}
+              onClick={() => findClient(clientId)}>
               Buscar cliente
             </button>
 
-            {cliente && (
+            {client && (
               <div style={{
                 background: "#FFF8EB",
-                border: `2px solid ${AMARILLO}`,
+                border: `2px solid ${ORO}`,
                 borderRadius: 16,
                 padding: 18,
                 marginTop: 20
               }}>
                 <h3 style={{ color: ROJO }}>
-                  👤 {cliente.full_name}
+                  👤 {client.full_name}
                 </h3>
 
                 <p>
-                  Sellos: <b>{cliente.stamps} de 10</b>
+                  Sellos: <b>{client.stamps} de 10</b>
                 </p>
-
                 <p>
                   Platos gratis disponibles:{" "}
-                  <b>{cliente.rewards}</b>
+                  <b>{client.rewards}</b>
                 </p>
 
-                <label>
-                  Platos grandes comprados
-                </label>
-                <input
-                  type="number"
+                <label>Platos grandes comprados</label>
+                <input type="number"
                   min="1"
                   max="50"
                   step="1"
-                  style={campo}
-                  value={cantidad}
-                  onChange={e => setCantidad(e.target.value)}
-                />
+                  style={input}
+                  value={stampsQty}
+                  onChange={e =>
+                    setStampsQty(e.target.value)
+                  } />
 
-                <button
-                  type="button"
-                  style={boton}
-                  disabled={cargando || !sellosValidos}
-                  onClick={() => aplicarOperacion("stamp")}
-                >
+                <button style={btn}
+                  disabled={busy || !validStamps}
+                  onClick={() => apply("stamp")}>
                   Agregar sellos
                 </button>
 
                 <hr style={{
-                  border: "none",
-                  borderTop: "1px solid #E9D7AF",
-                  margin: "25px 0"
+                  margin: "25px 0",
+                  borderColor: "#E9D7AF"
                 }} />
 
                 <h3 style={{ color: ROJO }}>
@@ -1067,137 +939,76 @@ export default function App() {
                 </h3>
 
                 <p>
-                  Recompensas disponibles:{" "}
-                  <b>{cliente.rewards}</b>
+                  Disponibles: <b>{client.rewards}</b>
                 </p>
 
                 <label>
                   ¿Cuántos platos quiere canjear?
                 </label>
-                <input
-                  type="number"
+                <input type="number"
                   min="1"
                   max="50"
                   step="1"
-                  style={campo}
-                  value={cantidadCanje}
+                  style={input}
+                  value={redeemQty}
                   onChange={e =>
-                    setCantidadCanje(e.target.value)
-                  }
-                />
+                    setRedeemQty(e.target.value)
+                  } />
 
-                {cantidadCanje !== "" &&
-                  !canjeValido && (
+                {!validRedeem && (
                   <p style={{
                     color: ROJO,
                     fontWeight: 700
                   }}>
-                    {cantidadPremios > cliente.rewards
-                      ? `Solo tiene ${cliente.rewards} recompensa(s) disponible(s).`
-                      : "Introduce una cantidad válida de 1 a 50."}
+                    {Number(redeemQty) > client.rewards
+                      ? `Solo tiene ${client.rewards} recompensa(s).`
+                      : "Introduce una cantidad válida."}
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  style={{
-                    ...boton,
-                    opacity: canjeValido ? 1 : 0.5
-                  }}
-                  disabled={cargando || !canjeValido}
-                  onClick={() => aplicarOperacion("reward")}
-                >
-                  Canjear {canjeValido
-                    ? cantidadPremios
-                    : 0} recompensa(s)
+                <button style={{
+                  ...btn,
+                  opacity: validRedeem ? 1 : 0.5
+                }}
+                  disabled={busy || !validRedeem}
+                  onClick={() => apply("reward")}>
+                  Canjear recompensas
                 </button>
 
-                <button
-                  type="button"
-                  style={secundario}
-                  disabled={cargando}
-                  onClick={() => aplicarOperacion("birthday")}
-                >
+                <button style={soft}
+                  disabled={busy}
+                  onClick={() => apply("birthday")}>
                   Registrar regalo de cumpleaños
                 </button>
 
                 <hr style={{
-                  border: "none",
-                  borderTop: "1px solid #E9D7AF",
-                  margin: "25px 0"
+                  margin: "25px 0",
+                  borderColor: "#E9D7AF"
                 }} />
 
                 <h3 style={{ color: ROJO }}>
-                  📋 Historial de movimientos
+                  📋 Historial del cliente
                 </h3>
 
-                <button
-                  type="button"
-                  style={secundario}
-                  disabled={cargandoHistorial}
+                <button style={soft}
+                  disabled={historyBusy}
                   onClick={() =>
-                    cargarHistorial(cliente.customer_id)
-                  }
-                >
-                  {cargandoHistorial
-                    ? "Cargando historial..."
+                    loadHistory(client.customer_id)
+                  }>
+                  {historyBusy
+                    ? "Cargando..."
                     : "Actualizar historial"}
                 </button>
 
-                {!cargandoHistorial &&
-                  historial.length === 0 && (
-                  <p style={{ color: "#777" }}>
-                    No hay movimientos para mostrar.
-                  </p>
-                )}
+                <History rows={history} admin />
 
-                {historial.map((mov) => (
-                  <div
-                    key={mov.movement_id}
-                    style={{
-                      background: "#FFFFFF",
-                      border: "1px solid #E9D7AF",
-                      borderRadius: 12,
-                      padding: 12,
-                      marginTop: 10
-                    }}
-                  >
-                    <p style={{
-                      fontWeight: 800,
-                      color: ROJO,
-                      marginTop: 0
-                    }}>
-                      {tipoMovimiento(mov.kind)}
-                    </p>
-
-                    <p>
-                      Cantidad: <b>{mov.amount}</b>
-                    </p>
-
-                    <p style={{ fontSize: 13 }}>
-                      {fechaMovimiento(mov.created_at)}
-                    </p>
-
-                    <p style={{ fontSize: 13 }}>
-                      Administrador:{" "}
-                      {mov.admin_name || "No identificado"}
-                    </p>
-                  </div>
-                ))}
-
-                <button
-                  type="button"
-                  style={{
-                    ...secundario,
-                    marginTop: 20
-                  }}
+                <button style={soft}
                   onClick={() => {
-                    setCliente(null);
-                    setClienteId("");
-                    setHistorial([]);
-                    setMensaje("");
-                  }}
-                >
+                    setClient(null);
+                    setClientId("");
+                    setHistory([]);
+                    setMessage("");
+                  }}>
                   Buscar otro cliente
                 </button>
               </div>
@@ -1206,10 +1017,10 @@ export default function App() {
         )}
 
         <section style={{
-          ...tarjeta,
+          ...card,
           background: "#FFF0B3",
           textAlign: "center",
-          border: `2px solid ${AMARILLO}`
+          border: `2px solid ${ORO}`
         }}>
           <div style={{ fontSize: 42 }}>🎂</div>
 
@@ -1217,16 +1028,12 @@ export default function App() {
             ¡Tu cumpleaños sabe mejor!
           </h2>
 
-          <div style={{
-            fontSize: 36,
-            fontWeight: 900,
-            color: ROJO
-          }}>
+          <h1 style={{ color: ROJO }}>
             7 BONELESS
-          </div>
+          </h1>
 
-          <p style={{ fontWeight: 700 }}>
-            ¡De regalo por tu cumpleaños!
+          <p>
+            <b>¡De regalo por tu cumpleaños!</b>
           </p>
 
           <p>
@@ -1234,10 +1041,10 @@ export default function App() {
             Válido una vez durante tu mes de cumpleaños.
           </p>
 
-          {usuario && cumpleDisponible && (
+          {user && birthdayAvailable && (
             <p style={{
-              fontWeight: 800,
-              color: ROJO
+              color: ROJO,
+              fontWeight: 800
             }}>
               ¡Tu regalo está disponible este mes!
             </p>
@@ -1246,19 +1053,14 @@ export default function App() {
 
         <footer style={{
           textAlign: "center",
-          
-          padding: "24px 10px"
+          padding: 24
         }}>
-          <img
-            src="/logo.png"
+          <img src="/logo.png"
             alt="La Botanería"
             style={{
-              display: "block",
               width: "100%",
-              maxWidth: 150,
-              margin: "0 auto 12px"
-            }}
-          />
+              maxWidth: 150
+            }} />
 
           <p style={{
             fontSize: 12,
