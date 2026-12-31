@@ -949,15 +949,11 @@ export default function App() {
         )}
 
         {user && (
-         
-        {user && (
           <PushNotifications
             key={user.id}
             user={user}
             isAdmin={admin}
           />
-        )}
-
         )}
 
         {user && admin && (
