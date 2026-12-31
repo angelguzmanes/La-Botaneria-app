@@ -870,7 +870,7 @@ export default function App() {
                           borderRadius: "50%",
                           display: "flex",
                           alignItems: "center",
-                          justifyContent: "center"
+                          justifyContent: "center",
                           
                           background: i < sellos
                             ? AMARILLO : "#FFF3D6",
