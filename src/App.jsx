@@ -18,7 +18,7 @@ const card = {
 const btn = {
   width: "100%",
   padding: 15,
-  border: "none",
+  border: 0,
   borderRadius: 14,
   background: ROJO,
   color: "white",
@@ -143,6 +143,9 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [clientId, setClientId] = useState("");
   const [client, setClient] = useState(null);
+  const [birthdayInfo, setBirthdayInfo] = useState(null);
+  const [birthdayInfoError, setBirthdayInfoError] = useState("");
+
   const [stampsQty, setStampsQty] = useState("1");
   const [redeemQty, setRedeemQty] = useState("1");
 
@@ -331,6 +334,7 @@ export default function App() {
     setProfile(null);
     setWallet(null);
     setClient(null);
+    setBirthdayInfo(null);
     setAdminHistory([]);
     setOwnHistory([]);
     setScanning(false);
@@ -359,11 +363,31 @@ export default function App() {
     }
   }
 
+  async function loadBirthdayInfo(id) {
+    setBirthdayInfo(null);
+    setBirthdayInfoError("");
+
+    try {
+      const { data, error: err } = await supabase.rpc(
+        "admin_birthday_info",
+        { p_customer_id: id }
+      );
+      if (err) throw err;
+      setBirthdayInfo(data?.[0] || null);
+    } catch (e) {
+      setBirthdayInfoError(
+        "No se pudo consultar el cumpleaños: " + e.message
+      );
+    }
+  }
+
   const findClient = useCallback(async id => {
     const clean = id.trim();
+
     setError("");
     setMessage("");
     setClient(null);
+    setBirthdayInfo(null);
     setAdminHistory([]);
 
     if (!validUUID(clean)) {
@@ -385,6 +409,8 @@ export default function App() {
       setClient(data[0]);
       setClientId(clean);
       setRedeemQty("1");
+
+      await loadBirthdayInfo(clean);
       await loadAdminHistory(clean);
     } catch (e) {
       setError(e.message);
@@ -420,6 +446,11 @@ export default function App() {
 
     if (kind === "reward" && qty > client.rewards) {
       setError("No tiene suficientes recompensas.");
+      return;
+    }
+
+    if (kind === "birthday" && !clientBirthdayAvailable) {
+      setError("El regalo de cumpleaños no está disponible.");
       return;
     }
 
@@ -462,6 +493,7 @@ export default function App() {
       }
 
       await loadAdminHistory(id);
+      await loadBirthdayInfo(id);
 
       if (user?.id === id) {
         await loadCard(user);
@@ -486,9 +518,34 @@ export default function App() {
   }
 
   const birthdayMonth = Number(profile?.birthday?.slice(5, 7));
-  const birthdayAvailable =
-    birthdayMonth === new Date().getMonth() + 1 &&
-    wallet?.birthday_redeemed_year !== new Date().getFullYear();
+  const birthdayThisMonth =
+    Boolean(profile?.birthday) &&
+    birthdayMonth === new Date().getMonth() + 1;
+
+  const birthdayUsed =
+    wallet?.birthday_redeemed_year === new Date().getFullYear();
+
+  const birthdayAvailable = birthdayThisMonth && !birthdayUsed;
+
+  const clientBirthdayMonth =
+    Number(birthdayInfo?.birthday?.slice(5, 7));
+
+  const clientBirthdayThisMonth =
+    Boolean(birthdayInfo?.birthday) &&
+    clientBirthdayMonth === new Date().getMonth() + 1;
+
+  const clientBirthdayUsed =
+    birthdayInfo?.birthday_redeemed_year ===
+    new Date().getFullYear();
+
+  const clientBirthdayAvailable =
+    clientBirthdayThisMonth && !clientBirthdayUsed;
+
+  const clientBirthdayText = birthdayInfo?.birthday
+    ? `${birthdayInfo.birthday.slice(8, 10)}/${
+        birthdayInfo.birthday.slice(5, 7)
+      }/${birthdayInfo.birthday.slice(0, 4)}`
+    : "No registrada";
 
   return (
     <main style={{
@@ -504,17 +561,30 @@ export default function App() {
         textAlign: "center",
         borderBottom: `5px solid ${ORO}`
       }}>
-        <img src="/logo.png" alt="La Botanería" style={{
-          width: "100%",
-          maxWidth: 290,
-          height: "auto"
-        }} />
-        <p style={{ color: ROJO, fontWeight: 800 }}>
+        <img
+          src="/logo.png"
+          alt="La Botanería"
+          style={{
+            width: "100%",
+            maxWidth: 290,
+            height: "auto"
+          }}
+        />
+
+        <p style={{
+          color: ROJO,
+          fontWeight: 800,
+          letterSpacing: 1
+        }}>
           CLUB DE RECOMPENSAS
         </p>
       </header>
 
-      <div style={{ maxWidth: 480, margin: "auto", padding: 18 }}>
+      <div style={{
+        maxWidth: 480,
+        margin: "auto",
+        padding: 18
+      }}>
         <section style={{
           background: ROJO,
           color: "white",
@@ -561,22 +631,37 @@ export default function App() {
                 👋 ¡Bienvenido!
               </h2>
 
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" style={{
-                  ...btn,
-                  fontSize: 14,
-                  background: mode === "login" ? ROJO : "#F5E9DD",
-                  color: mode === "login" ? "white" : ROJO
-                }} onClick={() => changeMode("login")}>
+              <div style={{
+                display: "flex",
+                gap: 8
+              }}>
+                <button
+                  type="button"
+                  style={{
+                    ...btn,
+                    fontSize: 14,
+                    background: mode === "login"
+                      ? ROJO : "#F5E9DD",
+                    color: mode === "login"
+                      ? "white" : ROJO
+                  }}
+                  onClick={() => changeMode("login")}
+                >
                   Ya tengo cuenta
                 </button>
 
-                <button type="button" style={{
-                  ...btn,
-                  fontSize: 14,
-                  background: mode === "register" ? ROJO : "#F5E9DD",
-                  color: mode === "register" ? "white" : ROJO
-                }} onClick={() => changeMode("register")}>
+                <button
+                  type="button"
+                  style={{
+                    ...btn,
+                    fontSize: 14,
+                    background: mode === "register"
+                      ? ROJO : "#F5E9DD",
+                    color: mode === "register"
+                      ? "white" : ROJO
+                  }}
+                  onClick={() => changeMode("register")}
+                >
                   Registrarme
                 </button>
               </div>
@@ -585,30 +670,42 @@ export default function App() {
                 {mode === "register" && (
                   <>
                     <label>Nombre</label>
-                    <input style={input} value={first}
+                    <input
+                      style={input}
+                      value={first}
                       onChange={e => setFirst(e.target.value)}
-                      required />
+                      required
+                    />
 
                     <label>Apellido</label>
-                    <input style={input} value={last}
+                    <input
+                      style={input}
+                      value={last}
                       onChange={e => setLast(e.target.value)}
-                      required />
+                      required
+                    />
                   </>
                 )}
 
                 <label>Correo electrónico</label>
-                <input type="email" style={input}
+                <input
+                  type="email"
+                  style={input}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  required />
+                  required
+                />
 
                 {mode === "register" && (
                   <>
                     <label>Fecha de cumpleaños</label>
-                    <input type="date" style={input}
+                    <input
+                      type="date"
+                      style={input}
                       value={birthday}
                       onChange={e => setBirthday(e.target.value)}
-                      required />
+                      required
+                    />
                   </>
                 )}
 
@@ -625,7 +722,8 @@ export default function App() {
 
               <p>Enviamos el código a {email}</p>
 
-              <input style={input}
+              <input
+                style={input}
                 value={code}
                 placeholder="000000"
                 maxLength={6}
@@ -634,17 +732,21 @@ export default function App() {
                 onChange={e =>
                   setCode(e.target.value.replace(/\D/g, ""))
                 }
-                required />
+                required
+              />
 
               <button style={btn} disabled={busy}>
                 Verificar código
               </button>
 
-              <button type="button" style={soft}
+              <button
+                type="button"
+                style={soft}
                 onClick={() => {
                   setWaiting(false);
                   setCode("");
-                }}>
+                }}
+              >
                 Volver
               </button>
             </form>
@@ -657,7 +759,10 @@ export default function App() {
               <p>Tu sesión está iniciada.</p>
 
               {admin && (
-                <p style={{ color: ROJO, fontWeight: 800 }}>
+                <p style={{
+                  color: ROJO,
+                  fontWeight: 800
+                }}>
                   🔐 Cuenta administradora
                 </p>
               )}
@@ -669,10 +774,46 @@ export default function App() {
           )}
         </section>
 
+        {user && birthdayAvailable && (
+          <section style={{
+            ...card,
+            background: "#FFF0B3",
+            border: `2px solid ${ORO}`,
+            textAlign: "center"
+          }}>
+            <div style={{ fontSize: 48 }}>🎉🎂</div>
+
+            <h2 style={{ color: ROJO }}>
+              ¡Feliz mes de cumpleaños!
+            </h2>
+
+            <p>
+              La Botanería tiene un regalo especial
+              para ti.
+            </p>
+
+            <h2 style={{ color: ROJO }}>
+              ¡7 BONELESS GRATIS!
+            </h2>
+
+            <p>
+              En la compra de cualquier plato mediano.
+            </p>
+
+            <p style={{
+              fontWeight: 800,
+              color: ROJO
+            }}>
+              ¡Disfrútalo durante tu mes de cumpleaños!
+            </p>
+          </section>
+        )}
+
         {user && (
           <section style={card}>
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 32 }}>🏆</div>
+
               <h2 style={{ color: ROJO }}>
                 Mi tarjeta de lealtad
               </h2>
@@ -682,7 +823,8 @@ export default function App() {
               <>
                 <div style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                  gridTemplateColumns:
+                    "repeat(5, minmax(0, 1fr))",
                   gap: 10,
                   margin: "25px 0"
                 }}>
@@ -694,7 +836,8 @@ export default function App() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      background: i < stamps ? ORO : "#FFF3D6",
+                      background: i < stamps
+                        ? ORO : "#FFF3D6",
                       border: `2px solid ${
                         i < stamps ? ROJO : "#E9D7AF"
                       }`,
@@ -702,13 +845,15 @@ export default function App() {
                       fontWeight: 900
                     }}>
                       {i < stamps ? (
-                        <img src="/pulpo-sello.png"
+                        <img
+                          src="/pulpo-sello.png"
                           alt="Sello ganado"
                           style={{
                             width: "76%",
                             height: "76%",
                             objectFit: "contain"
-                          }} />
+                          }}
+                        />
                       ) : i + 1}
                     </div>
                   ))}
@@ -770,7 +915,9 @@ export default function App() {
                         : "Platos grandes combinados"}
                     </h3>
 
-                    <p><b>¡Completamente gratis!</b></p>
+                    <p>
+                      <b>¡Completamente gratis!</b>
+                    </p>
 
                     <p>
                       Puedes acumular tus recompensas
@@ -785,21 +932,28 @@ export default function App() {
                   padding: 20,
                   borderRadius: 16
                 }}>
-                  <QRCodeSVG value={user.id} size={175} />
+                  <QRCodeSVG
+                    value={user.id}
+                    size={175}
+                  />
+
                   <p>Mi código QR</p>
                   <small>Muéstralo al pagar.</small>
                 </div>
 
-                <button style={btn} onClick={async () => {
-                  setError("");
-                  try {
-                    await loadCard(user);
-                    await loadOwnHistory();
-                    setMessage("Tarjeta actualizada.");
-                  } catch (e) {
-                    setError(e.message);
-                  }
-                }}>
+                <button
+                  style={btn}
+                  onClick={async () => {
+                    setError("");
+                    try {
+                      await loadCard(user);
+                      await loadOwnHistory();
+                      setMessage("Tarjeta actualizada.");
+                    } catch (e) {
+                      setError(e.message);
+                    }
+                  }}
+                >
                   Actualizar mis sellos
                 </button>
               </>
@@ -815,8 +969,10 @@ export default function App() {
               🔐 Panel de administrador
             </h2>
 
-            <button style={btn}
-              onClick={() => setScanning(!scanning)}>
+            <button
+              style={btn}
+              onClick={() => setScanning(!scanning)}
+            >
               {scanning
                 ? "Cerrar cámara"
                 : "📷 Escanear QR del cliente"}
@@ -829,21 +985,29 @@ export default function App() {
               />
             )}
 
-            <p>O introduce el identificador manualmente:</p>
+            <p>
+              O introduce el identificador manualmente:
+            </p>
 
             <label>ID del cliente</label>
-            <input style={input}
+
+            <input
+              style={input}
               value={clientId}
               placeholder="UUID del cliente"
               onChange={e => {
                 setClientId(e.target.value);
                 setClient(null);
+                setBirthdayInfo(null);
                 setAdminHistory([]);
-              }} />
+              }}
+            />
 
-            <button style={soft}
+            <button
+              style={soft}
               disabled={busy || !clientId.trim()}
-              onClick={() => findClient(clientId)}>
+              onClick={() => findClient(clientId)}
+            >
               Buscar cliente
             </button>
 
@@ -860,6 +1024,17 @@ export default function App() {
                 </h3>
 
                 <p>
+                  🎂 Fecha de nacimiento:
+                  <b> {clientBirthdayText}</b>
+                </p>
+
+                {birthdayInfoError && (
+                  <p style={{ color: ROJO }}>
+                    {birthdayInfoError}
+                  </p>
+                )}
+
+                <p>
                   Sellos: <b>{client.stamps} de 10</b>
                 </p>
 
@@ -868,8 +1043,21 @@ export default function App() {
                   <b>{client.rewards}</b>
                 </p>
 
-                <label>Platos grandes comprados</label>
-                <input type="number"
+                <hr style={{
+                  margin: "25px 0",
+                  borderColor: "#E9D7AF"
+                }} />
+
+                <h3 style={{ color: ROJO }}>
+                  🐙 Agregar sellos
+                </h3>
+
+                <label>
+                  Platos grandes comprados
+                </label>
+
+                <input
+                  type="number"
                   min="1"
                   max="50"
                   step="1"
@@ -877,11 +1065,14 @@ export default function App() {
                   value={stampsQty}
                   onChange={e =>
                     setStampsQty(e.target.value)
-                  } />
+                  }
+                />
 
-                <button style={btn}
+                <button
+                  style={btn}
                   disabled={busy || !validStamps}
-                  onClick={() => apply("stamp")}>
+                  onClick={() => apply("stamp")}
+                >
                   Agregar sellos
                 </button>
 
@@ -902,7 +1093,8 @@ export default function App() {
                   ¿Cuántos platos quiere canjear?
                 </label>
 
-                <input type="number"
+                <input
+                  type="number"
                   min="1"
                   max="50"
                   step="1"
@@ -910,7 +1102,8 @@ export default function App() {
                   value={redeemQty}
                   onChange={e =>
                     setRedeemQty(e.target.value)
-                  } />
+                  }
+                />
 
                 {!validRedeem && (
                   <p style={{
@@ -923,20 +1116,73 @@ export default function App() {
                   </p>
                 )}
 
-                <button style={{
-                  ...btn,
-                  opacity: validRedeem ? 1 : 0.5
-                }}
+                <button
+                  style={{
+                    ...btn,
+                    opacity: validRedeem ? 1 : 0.5
+                  }}
                   disabled={busy || !validRedeem}
-                  onClick={() => apply("reward")}>
+                  onClick={() => apply("reward")}
+                >
                   Canjear recompensas
                 </button>
 
-                <button style={soft}
-                  disabled={busy}
-                  onClick={() => apply("birthday")}>
-                  Registrar regalo de cumpleaños
-                </button>
+                <hr style={{
+                  margin: "25px 0",
+                  borderColor: "#E9D7AF"
+                }} />
+
+                <h3 style={{ color: ROJO }}>
+                  🎂 Regalo de cumpleaños
+                </h3>
+
+                {clientBirthdayAvailable ? (
+                  <>
+                    <p style={{
+                      color: "#267441",
+                      fontWeight: 800
+                    }}>
+                      🎁 Regalo disponible este mes.
+                    </p>
+
+                    <p>
+                      El cliente puede recibir 7 boneless
+                      gratis en la compra de cualquier
+                      plato mediano.
+                    </p>
+
+                    <button
+                      style={btn}
+                      disabled={busy}
+                      onClick={() => apply("birthday")}
+                    >
+                      Registrar regalo de cumpleaños
+                    </button>
+                  </>
+                ) : clientBirthdayUsed ? (
+                  <p style={{
+                    color: "#777",
+                    fontWeight: 800
+                  }}>
+                    ✅ El cliente ya utilizó su
+                    regalo de cumpleaños este año.
+                  </p>
+                ) : clientBirthdayThisMonth ? (
+                  <p style={{
+                    color: "#777"
+                  }}>
+                    Consultando disponibilidad...
+                  </p>
+                ) : (
+                  <p style={{
+                    color: "#777",
+                    fontWeight: 700
+                  }}>
+                    🔒 El regalo solo se puede
+                    canjear durante el mes de
+                    cumpleaños del cliente.
+                  </p>
+                )}
 
                 <hr style={{
                   margin: "25px 0",
@@ -947,11 +1193,13 @@ export default function App() {
                   📋 Historial del cliente
                 </h3>
 
-                <button style={soft}
+                <button
+                  style={soft}
                   disabled={adminHistoryBusy}
                   onClick={() =>
                     loadAdminHistory(client.customer_id)
-                  }>
+                  }
+                >
                   {adminHistoryBusy
                     ? "Actualizando..."
                     : "Actualizar historial"}
@@ -962,13 +1210,17 @@ export default function App() {
                   showAdmin
                 />
 
-                <button style={soft}
+                <button
+                  style={soft}
                   onClick={() => {
                     setClient(null);
                     setClientId("");
+                    setBirthdayInfo(null);
+                    setBirthdayInfoError("");
                     setAdminHistory([]);
                     setMessage("");
-                  }}>
+                  }}
+                >
                   Buscar otro cliente
                 </button>
               </div>
@@ -1006,7 +1258,17 @@ export default function App() {
               color: ROJO,
               fontWeight: 800
             }}>
-              ¡Tu regalo está disponible este mes!
+              🎉 ¡Tu regalo está disponible este mes!
+            </p>
+          )}
+
+          {user && birthdayThisMonth && birthdayUsed && (
+            <p style={{
+              color: ROJO,
+              fontWeight: 700
+            }}>
+              ✅ Ya disfrutaste tu regalo de cumpleaños
+              este año. ¡Gracias por celebrar con nosotros!
             </p>
           )}
         </section>
@@ -1029,9 +1291,11 @@ export default function App() {
               regalos de cumpleaños.
             </p>
 
-            <button style={soft}
+            <button
+              style={soft}
               disabled={ownHistoryBusy}
-              onClick={loadOwnHistory}>
+              onClick={loadOwnHistory}
+            >
               {ownHistoryBusy
                 ? "Actualizando..."
                 : "Actualizar historial"}
@@ -1056,12 +1320,14 @@ export default function App() {
           textAlign: "center",
           padding: 24
         }}>
-          <img src="/logo.png"
+          <img
+            src="/logo.png"
             alt="La Botanería"
             style={{
               width: "100%",
               maxWidth: 150
-            }} />
+            }}
+          />
 
           <p style={{
             fontSize: 12,
